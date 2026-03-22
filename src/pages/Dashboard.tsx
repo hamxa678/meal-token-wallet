@@ -1,10 +1,10 @@
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { TokenCard } from "@/components/TokenCard";
 import { TransactionRow } from "@/components/TransactionRow";
-import { RestaurantCard } from "@/components/RestaurantCard";
-import { mockRestaurants, mockTransactions } from "@/data/mock";
-import { Wallet, TrendingUp, ArrowRight } from "lucide-react";
+import { myCreditedRestaurants, mockTransactions } from "@/data/mock";
+import { Wallet, TrendingUp, ArrowRight, CreditCard, LogOut } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 
 function getTokenStatus(start: number, end: number): "active" | "pending" | "expired" | "used" {
   const now = new Date().getHours();
@@ -18,15 +18,36 @@ export default function Dashboard() {
   const lunchStatus = getTokenStatus(11, 15);
   const dinnerStatus = getTokenStatus(18, 21);
 
+  // Get user info
+  const stored = localStorage.getItem("stu_user");
+  const user = stored ? JSON.parse(stored) : { name: "Marco" };
+  const firstName = user.name?.split(" ")[0] || "Student";
+
+  const totalCredit = myCreditedRestaurants.reduce((s, r) => s + r.creditBalance, 0);
+  const totalToken = myCreditedRestaurants.reduce((s, r) => s + r.tokenBalance, 0);
+
+  const handleLogout = () => {
+    localStorage.removeItem("stu_logged_in");
+    toast.success("Logged out");
+    navigate("/login");
+  };
+
   return (
     <div className="min-h-screen pb-24">
       {/* Header */}
       <header className="px-5 pt-12 pb-2">
         <ScrollReveal>
-          <p className="text-sm text-muted-foreground">Good afternoon 👋</p>
-          <h1 className="mt-1 font-display text-3xl font-bold leading-tight tracking-tight">
-            Ciao, Marco
-          </h1>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm text-muted-foreground">Good afternoon 👋</p>
+              <h1 className="mt-1 font-display text-3xl font-bold leading-tight tracking-tight">
+                Ciao, {firstName}
+              </h1>
+            </div>
+            <button onClick={handleLogout} className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-muted-foreground hover:text-foreground active:scale-90 transition-colors">
+              <LogOut size={16} />
+            </button>
+          </div>
         </ScrollReveal>
       </header>
 
@@ -37,20 +58,20 @@ export default function Dashboard() {
             <Wallet size={16} />
             <span>Total Balance</span>
           </div>
-          <p className="mt-2 font-display text-4xl font-bold tabular-nums leading-none">€47.50</p>
+          <p className="mt-2 font-display text-4xl font-bold tabular-nums leading-none">€{(totalCredit + totalToken).toFixed(2)}</p>
           <div className="mt-4 flex gap-6">
             <div>
               <p className="text-xs opacity-70">Token Balance</p>
-              <p className="mt-0.5 text-lg font-semibold tabular-nums">€10.00</p>
+              <p className="mt-0.5 text-lg font-semibold tabular-nums">€{totalToken.toFixed(2)}</p>
             </div>
             <div>
               <p className="text-xs opacity-70">Credit Balance</p>
-              <p className="mt-0.5 text-lg font-semibold tabular-nums">€37.50</p>
+              <p className="mt-0.5 text-lg font-semibold tabular-nums">€{totalCredit.toFixed(2)}</p>
             </div>
           </div>
           <div className="mt-3 flex items-center gap-1 text-xs opacity-80">
             <TrendingUp size={12} />
-            <span>€5.00 saved today from tokens</span>
+            <span>Across {myCreditedRestaurants.length} restaurants</span>
           </div>
         </div>
       </ScrollReveal>
@@ -70,20 +91,39 @@ export default function Dashboard() {
         </div>
       </section>
 
-      {/* Quick picks */}
+      {/* My Restaurants (credited) */}
       <section className="px-5 pt-8">
         <ScrollReveal delay={340}>
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-lg font-semibold">Nearby Restaurants</h2>
+            <h2 className="font-display text-lg font-semibold">My Restaurants</h2>
             <button onClick={() => navigate("/restaurants")} className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline active:scale-95">
-              See all <ArrowRight size={14} />
+              Browse all <ArrowRight size={14} />
             </button>
           </div>
+          <p className="mt-0.5 text-xs text-muted-foreground">Restaurants where your card is deposited</p>
         </ScrollReveal>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          {mockRestaurants.slice(0, 4).map((r, i) => (
-            <ScrollReveal key={r.id} delay={400 + i * 60}>
-              <RestaurantCard restaurant={r} onClick={() => navigate(`/restaurants/${r.id}`)} />
+        <div className="mt-3 space-y-3">
+          {myCreditedRestaurants.map((r, i) => (
+            <ScrollReveal key={r.id} delay={400 + i * 80}>
+              <button
+                onClick={() => navigate(`/restaurants/${r.id}`)}
+                className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card p-3 text-left shadow-sm transition-all hover:shadow-md active:scale-[0.98]"
+              >
+                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-muted">
+                  <img src={r.image} alt={r.name} className="h-full w-full object-cover" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold text-sm truncate">{r.name}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{r.cuisine} · Card since {r.cardDepositedDate}</p>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <CreditCard size={12} />
+                    <span>Balance</span>
+                  </div>
+                  <p className="text-sm font-bold tabular-nums text-primary mt-0.5">€{(r.creditBalance + r.tokenBalance).toFixed(2)}</p>
+                </div>
+              </button>
             </ScrollReveal>
           ))}
         </div>
@@ -101,7 +141,7 @@ export default function Dashboard() {
         </ScrollReveal>
         <ScrollReveal delay={700}>
           <div className="mt-2 divide-y divide-border">
-            {mockTransactions.slice(0, 4).map((tx) => (
+            {mockTransactions.slice(0, 5).map((tx) => (
               <TransactionRow key={tx.id} tx={tx} />
             ))}
           </div>
