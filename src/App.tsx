@@ -10,6 +10,7 @@ import RestaurantDetail from "./pages/RestaurantDetail";
 import WalletPage from "./pages/WalletPage";
 import History from "./pages/History";
 import GiftPage from "./pages/GiftPage";
+import CardSwapPage from "./pages/CardSwapPage";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import NotFound from "./pages/NotFound";
@@ -54,6 +55,7 @@ const App = () => (
           <Route path="/wallet" element={<RequireAuth><AppLayout><WalletPage /></AppLayout></RequireAuth>} />
           <Route path="/history" element={<RequireAuth><AppLayout><History /></AppLayout></RequireAuth>} />
           <Route path="/gift" element={<RequireAuth><AppLayout><GiftPage /></AppLayout></RequireAuth>} />
+          <Route path="/card-swap" element={<RequireAuth><AppLayout><CardSwapPage /></AppLayout></RequireAuth>} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>

@@ -13,15 +13,24 @@ function getTokenStatus(start: number, end: number): "active" | "pending" | "exp
   return "expired";
 }
 
+function getInitials(name: string) {
+  return name
+    .split(" ")
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+}
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const lunchStatus = getTokenStatus(11, 15);
   const dinnerStatus = getTokenStatus(18, 21);
 
-  // Get user info
   const stored = localStorage.getItem("stu_user");
-  const user = stored ? JSON.parse(stored) : { name: "Marco" };
+  const user = stored ? JSON.parse(stored) : { name: "Marco Rossi" };
   const firstName = user.name?.split(" ")[0] || "Student";
+  const initials = getInitials(user.name || "ST");
 
   const totalCredit = myCreditedRestaurants.reduce((s, r) => s + r.creditBalance, 0);
   const totalToken = myCreditedRestaurants.reduce((s, r) => s + r.tokenBalance, 0);
@@ -38,11 +47,16 @@ export default function Dashboard() {
       <header className="px-5 pt-12 pb-2">
         <ScrollReveal>
           <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground">Good afternoon 👋</p>
-              <h1 className="mt-1 font-display text-3xl font-bold leading-tight tracking-tight">
-                Ciao, {firstName}
-              </h1>
+            <div className="flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm font-bold shadow-md">
+                {initials}
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground">Good afternoon 👋</p>
+                <h1 className="font-display text-2xl font-bold leading-tight tracking-tight">
+                  Ciao, {firstName}
+                </h1>
+              </div>
             </div>
             <button onClick={handleLogout} className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-muted-foreground hover:text-foreground active:scale-90 transition-colors">
               <LogOut size={16} />
