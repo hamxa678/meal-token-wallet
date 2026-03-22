@@ -1,15 +1,18 @@
 import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { ScrollReveal } from "@/components/ScrollReveal";
-import { mockRestaurants, mockMenuItems } from "@/data/mock";
-import { ArrowLeft, Plus, Minus, ShoppingBag, Star } from "lucide-react";
+import { TransactionRow } from "@/components/TransactionRow";
+import { mockRestaurants, mockMenuItems, myCreditedRestaurants, getTransactionsForRestaurant } from "@/data/mock";
+import { ArrowLeft, Plus, Minus, ShoppingBag, Star, Wallet, CreditCard } from "lucide-react";
 import { toast } from "sonner";
 
 export default function RestaurantDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const restaurant = mockRestaurants.find((r) => r.id === id);
+  const credited = myCreditedRestaurants.find((r) => r.id === id);
   const [cart, setCart] = useState<Record<string, number>>({});
+  const [activeTab, setActiveTab] = useState<"menu" | "activity">(credited ? "activity" : "menu");
 
   if (!restaurant) {
     return (
@@ -41,6 +44,7 @@ export default function RestaurantDetail() {
   };
 
   const categories = [...new Set(mockMenuItems.map((m) => m.category))];
+  const restaurantTxns = getTransactionsForRestaurant(restaurant.name);
 
   return (
     <div className="min-h-screen pb-32">
@@ -68,8 +72,70 @@ export default function RestaurantDetail() {
         </div>
       </div>
 
-      {/* Menu */}
-      {categories.map((cat) => (
+      {/* Balance card (if credited restaurant) */}
+      {credited && (
+        <ScrollReveal className="px-5 pt-4">
+          <div className="rounded-2xl bg-primary/8 border border-primary/15 p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Wallet size={16} className="text-primary" />
+                <span className="text-sm font-medium">Your Balance Here</span>
+              </div>
+              <p className="font-display text-xl font-bold tabular-nums text-primary">
+                €{(credited.creditBalance + credited.tokenBalance).toFixed(2)}
+              </p>
+            </div>
+            <div className="mt-2 flex gap-4 text-xs text-muted-foreground">
+              <span className="flex items-center gap-1"><CreditCard size={11} /> Credit: €{credited.creditBalance.toFixed(2)}</span>
+              <span>Tokens: €{credited.tokenBalance.toFixed(2)}</span>
+            </div>
+            <p className="mt-1.5 text-xs text-muted-foreground">Card deposited since {credited.cardDepositedDate}</p>
+          </div>
+        </ScrollReveal>
+      )}
+
+      {/* Tabs */}
+      <ScrollReveal className="px-5 pt-4" delay={80}>
+        <div className="flex rounded-xl bg-secondary p-1">
+          {(["activity", "menu"] as const).map((tab) => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${
+                activeTab === tab
+                  ? "bg-card text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {tab === "activity" ? "Recent Activity" : "Menu"}
+            </button>
+          ))}
+        </div>
+      </ScrollReveal>
+
+      {/* Activity tab */}
+      {activeTab === "activity" && (
+        <section className="px-5 pt-4">
+          {restaurantTxns.length > 0 ? (
+            <ScrollReveal delay={140}>
+              <div className="divide-y divide-border">
+                {restaurantTxns.map((tx) => (
+                  <TransactionRow key={tx.id} tx={tx} />
+                ))}
+              </div>
+            </ScrollReveal>
+          ) : (
+            <ScrollReveal delay={140}>
+              <div className="py-12 text-center">
+                <p className="text-sm text-muted-foreground">No activity with this restaurant yet.</p>
+              </div>
+            </ScrollReveal>
+          )}
+        </section>
+      )}
+
+      {/* Menu tab */}
+      {activeTab === "menu" && categories.map((cat) => (
         <section key={cat} className="px-5 pt-6">
           <ScrollReveal>
             <h2 className="font-display text-lg font-semibold">{cat}</h2>
