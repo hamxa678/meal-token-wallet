@@ -3,8 +3,21 @@ import { useParams, useNavigate } from "react-router-dom";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { TransactionRow } from "@/components/TransactionRow";
 import { mockRestaurants, mockMenuItems, myCreditedRestaurants, getTransactionsForRestaurant } from "@/data/mock";
-import { ArrowLeft, Plus, Minus, ShoppingBag, Star, Wallet, CreditCard } from "lucide-react";
+import { ArrowLeft, Plus, Minus, ShoppingBag, Star, Wallet, CreditCard, Users, X, UserPlus } from "lucide-react";
 import { toast } from "sonner";
+
+interface SplitFriend {
+  id: string;
+  name: string;
+}
+
+const mockFriends: SplitFriend[] = [
+  { id: "f1", name: "Alessia R." },
+  { id: "f2", name: "Matteo B." },
+  { id: "f3", name: "Luca P." },
+  { id: "f4", name: "Sofia G." },
+  { id: "f5", name: "Marco D." },
+];
 
 export default function RestaurantDetail() {
   const { id } = useParams();
@@ -13,6 +26,9 @@ export default function RestaurantDetail() {
   const credited = myCreditedRestaurants.find((r) => r.id === id);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [activeTab, setActiveTab] = useState<"menu" | "activity">(credited ? "activity" : "menu");
+  const [splitFriends, setSplitFriends] = useState<SplitFriend[]>([]);
+  const [showFriendPicker, setShowFriendPicker] = useState(false);
+  const [friendSearch, setFriendSearch] = useState("");
 
   if (!restaurant) {
     return (
@@ -28,6 +44,8 @@ export default function RestaurantDetail() {
   }, 0);
 
   const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
+  const splitCount = splitFriends.length + 1; // +1 for the student
+  const perPersonAmount = cartTotal / splitCount;
 
   const updateCart = (itemId: string, delta: number) => {
     setCart((prev) => {
@@ -38,10 +56,36 @@ export default function RestaurantDetail() {
     });
   };
 
-  const handleCheckout = () => {
-    toast.success(`Order placed! €${cartTotal.toFixed(2)} deducted from credit.`);
-    setCart({});
+  const addFriend = (friend: SplitFriend) => {
+    if (!splitFriends.find((f) => f.id === friend.id)) {
+      setSplitFriends((prev) => [...prev, friend]);
+    }
+    setFriendSearch("");
+    setShowFriendPicker(false);
   };
+
+  const removeFriend = (friendId: string) => {
+    setSplitFriends((prev) => prev.filter((f) => f.id !== friendId));
+  };
+
+  const handleCheckout = () => {
+    if (splitFriends.length > 0) {
+      const names = splitFriends.map((f) => f.name).join(", ");
+      toast.success(
+        `Order placed! €${cartTotal.toFixed(2)} split ${splitCount} ways — you pay €${perPersonAmount.toFixed(2)}. Split with: ${names}`
+      );
+    } else {
+      toast.success(`Order placed! €${cartTotal.toFixed(2)} deducted from credit.`);
+    }
+    setCart({});
+    setSplitFriends([]);
+  };
+
+  const filteredFriends = mockFriends.filter(
+    (f) =>
+      !splitFriends.find((sf) => sf.id === f.id) &&
+      f.name.toLowerCase().includes(friendSearch.toLowerCase())
+  );
 
   const categories = [...new Set(mockMenuItems.map((m) => m.category))];
   const restaurantTxns = getTransactionsForRestaurant(restaurant.name);
@@ -72,7 +116,7 @@ export default function RestaurantDetail() {
         </div>
       </div>
 
-      {/* Balance card (if credited restaurant) */}
+      {/* Balance card */}
       {credited && (
         <ScrollReveal className="px-5 pt-4">
           <div className="rounded-2xl bg-primary/8 border border-primary/15 p-4">
@@ -135,41 +179,134 @@ export default function RestaurantDetail() {
       )}
 
       {/* Menu tab */}
-      {activeTab === "menu" && categories.map((cat) => (
-        <section key={cat} className="px-5 pt-6">
-          <ScrollReveal>
-            <h2 className="font-display text-lg font-semibold">{cat}</h2>
-          </ScrollReveal>
-          <div className="mt-2 space-y-2">
-            {mockMenuItems
-              .filter((m) => m.category === cat)
-              .map((item, i) => (
-                <ScrollReveal key={item.id} delay={i * 60}>
-                  <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-3">
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-sm">{item.name}</p>
-                      <p className="text-xs text-muted-foreground text-pretty">{item.description}</p>
-                      <p className="mt-1 text-sm font-semibold text-primary tabular-nums">€{item.price.toFixed(2)}</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {cart[item.id] ? (
-                        <>
-                          <button onClick={() => updateCart(item.id, -1)} className="flex h-7 w-7 items-center justify-center rounded-full bg-secondary active:scale-90">
-                            <Minus size={14} />
-                          </button>
-                          <span className="w-5 text-center text-sm font-semibold tabular-nums">{cart[item.id]}</span>
-                        </>
-                      ) : null}
-                      <button onClick={() => updateCart(item.id, 1)} className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground active:scale-90">
-                        <Plus size={14} />
+      {activeTab === "menu" && (
+        <>
+          {/* Split with friends section */}
+          <ScrollReveal className="px-5 pt-5" delay={100}>
+            <div className="rounded-2xl border border-border bg-card p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Users size={16} className="text-primary" />
+                  <span className="text-sm font-semibold">Split the Bill</span>
+                </div>
+                <button
+                  onClick={() => setShowFriendPicker(!showFriendPicker)}
+                  className="flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary active:scale-95 transition-transform"
+                >
+                  <UserPlus size={13} />
+                  Add Friend
+                </button>
+              </div>
+
+              {/* Added friends chips */}
+              {splitFriends.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {splitFriends.map((friend) => (
+                    <span
+                      key={friend.id}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-primary/8 border border-primary/15 px-3 py-1 text-xs font-medium"
+                    >
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
+                        {friend.name.charAt(0)}
+                      </span>
+                      {friend.name}
+                      <button onClick={() => removeFriend(friend.id)} className="ml-0.5 rounded-full p-0.5 hover:bg-destructive/10 active:scale-90">
+                        <X size={11} className="text-muted-foreground" />
                       </button>
-                    </div>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {/* Split summary */}
+              {splitFriends.length > 0 && cartCount > 0 && (
+                <div className="mt-3 rounded-xl bg-secondary/60 px-3 py-2.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">Total</span>
+                    <span className="font-medium tabular-nums">€{cartTotal.toFixed(2)}</span>
                   </div>
-                </ScrollReveal>
-              ))}
-          </div>
-        </section>
-      ))}
+                  <div className="mt-1 flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">Split {splitCount} ways</span>
+                    <span className="font-bold text-primary tabular-nums">€{perPersonAmount.toFixed(2)} each</span>
+                  </div>
+                </div>
+              )}
+
+              {splitFriends.length === 0 && (
+                <p className="mt-2 text-xs text-muted-foreground">Dining with friends? Add them to split the bill equally.</p>
+              )}
+
+              {/* Friend picker dropdown */}
+              {showFriendPicker && (
+                <div className="mt-3 rounded-xl border border-border bg-background p-2">
+                  <input
+                    type="text"
+                    value={friendSearch}
+                    onChange={(e) => setFriendSearch(e.target.value)}
+                    placeholder="Search by name…"
+                    className="w-full rounded-lg bg-secondary px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  />
+                  <div className="mt-2 max-h-36 space-y-0.5 overflow-y-auto">
+                    {filteredFriends.length > 0 ? (
+                      filteredFriends.map((friend) => (
+                        <button
+                          key={friend.id}
+                          onClick={() => addFriend(friend)}
+                          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-secondary active:scale-[0.98] transition-all"
+                        >
+                          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
+                            {friend.name.charAt(0)}
+                          </span>
+                          {friend.name}
+                        </button>
+                      ))
+                    ) : (
+                      <p className="py-3 text-center text-xs text-muted-foreground">No friends found</p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </ScrollReveal>
+
+          {/* Menu categories */}
+          {categories.map((cat) => (
+            <section key={cat} className="px-5 pt-6">
+              <ScrollReveal>
+                <h2 className="font-display text-lg font-semibold">{cat}</h2>
+              </ScrollReveal>
+              <div className="mt-2 space-y-2">
+                {mockMenuItems
+                  .filter((m) => m.category === cat)
+                  .map((item, i) => (
+                    <ScrollReveal key={item.id} delay={i * 60}>
+                      <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-3">
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium text-sm">{item.name}</p>
+                          <p className="text-xs text-muted-foreground text-pretty">{item.description}</p>
+                          <p className="mt-1 text-sm font-semibold text-primary tabular-nums">€{item.price.toFixed(2)}</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {cart[item.id] ? (
+                            <>
+                              <button onClick={() => updateCart(item.id, -1)} className="flex h-7 w-7 items-center justify-center rounded-full bg-secondary active:scale-90">
+                                <Minus size={14} />
+                              </button>
+                              <span className="w-5 text-center text-sm font-semibold tabular-nums">{cart[item.id]}</span>
+                            </>
+                          ) : null}
+                          <button onClick={() => updateCart(item.id, 1)} className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground active:scale-90">
+                            <Plus size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    </ScrollReveal>
+                  ))}
+              </div>
+            </section>
+          ))}
+        </>
+      )}
 
       {/* Cart bar */}
       {cartCount > 0 && (
@@ -180,9 +317,21 @@ export default function RestaurantDetail() {
           >
             <div className="flex items-center gap-2">
               <ShoppingBag size={18} />
-              <span className="font-medium">{cartCount} item{cartCount > 1 ? "s" : ""}</span>
+              <span className="font-medium">
+                {cartCount} item{cartCount > 1 ? "s" : ""}
+                {splitFriends.length > 0 && (
+                  <span className="ml-1 text-primary-foreground/70">· {splitCount} people</span>
+                )}
+              </span>
             </div>
-            <span className="font-display text-lg font-bold tabular-nums">€{cartTotal.toFixed(2)}</span>
+            <div className="text-right">
+              <span className="font-display text-lg font-bold tabular-nums">
+                {splitFriends.length > 0 ? `€${perPersonAmount.toFixed(2)}` : `€${cartTotal.toFixed(2)}`}
+              </span>
+              {splitFriends.length > 0 && (
+                <span className="block text-[10px] text-primary-foreground/60">each · total €{cartTotal.toFixed(2)}</span>
+              )}
+            </div>
           </button>
         </div>
       )}
