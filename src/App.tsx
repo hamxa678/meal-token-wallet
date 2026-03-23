@@ -4,6 +4,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { BottomNav } from "@/components/BottomNav";
+import { RestaurantBottomNav } from "@/components/RestaurantBottomNav";
 import Dashboard from "./pages/Dashboard";
 import Restaurants from "./pages/Restaurants";
 import RestaurantDetail from "./pages/RestaurantDetail";
@@ -14,11 +15,24 @@ import CardSwapPage from "./pages/CardSwapPage";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import NotFound from "./pages/NotFound";
+import RestaurantDashboard from "./pages/restaurant/RestaurantDashboard";
+import MenuManagement from "./pages/restaurant/MenuManagement";
+import OrderManagement from "./pages/restaurant/OrderManagement";
+import TokenRedemptionPage from "./pages/restaurant/TokenRedemptionPage";
+import CardRequests from "./pages/restaurant/CardRequests";
+import StudentReports from "./pages/restaurant/StudentReports";
 
 const queryClient = new QueryClient();
 
-function RequireAuth({ children }: { children: React.ReactNode }) {
+function RequireStudentAuth({ children }: { children: React.ReactNode }) {
   const loggedIn = localStorage.getItem("stu_logged_in") === "true";
+  const location = useLocation();
+  if (!loggedIn) return <Navigate to="/login" state={{ from: location }} replace />;
+  return <>{children}</>;
+}
+
+function RequireRestaurantAuth({ children }: { children: React.ReactNode }) {
+  const loggedIn = localStorage.getItem("rest_logged_in") === "true";
   const location = useLocation();
   if (!loggedIn) return <Navigate to="/login" state={{ from: location }} replace />;
   return <>{children}</>;
@@ -28,11 +42,20 @@ function AuthLayout({ children }: { children: React.ReactNode }) {
   return <div className="mx-auto max-w-lg">{children}</div>;
 }
 
-function AppLayout({ children }: { children: React.ReactNode }) {
+function StudentLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="mx-auto max-w-lg">
       {children}
       <BottomNav />
+    </div>
+  );
+}
+
+function RestaurantLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="mx-auto max-w-lg">
+      {children}
+      <RestaurantBottomNav />
     </div>
   );
 }
@@ -44,18 +67,27 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <Routes>
-          {/* Auth routes (no bottom nav) */}
+          {/* Auth routes */}
           <Route path="/login" element={<AuthLayout><Login /></AuthLayout>} />
           <Route path="/signup" element={<AuthLayout><Signup /></AuthLayout>} />
 
-          {/* Protected routes */}
-          <Route path="/" element={<RequireAuth><AppLayout><Dashboard /></AppLayout></RequireAuth>} />
-          <Route path="/restaurants" element={<RequireAuth><AppLayout><Restaurants /></AppLayout></RequireAuth>} />
-          <Route path="/restaurants/:id" element={<RequireAuth><AppLayout><RestaurantDetail /></AppLayout></RequireAuth>} />
-          <Route path="/wallet" element={<RequireAuth><AppLayout><WalletPage /></AppLayout></RequireAuth>} />
-          <Route path="/history" element={<RequireAuth><AppLayout><History /></AppLayout></RequireAuth>} />
-          <Route path="/gift" element={<RequireAuth><AppLayout><GiftPage /></AppLayout></RequireAuth>} />
-          <Route path="/card-swap" element={<RequireAuth><AppLayout><CardSwapPage /></AppLayout></RequireAuth>} />
+          {/* Student routes */}
+          <Route path="/" element={<RequireStudentAuth><StudentLayout><Dashboard /></StudentLayout></RequireStudentAuth>} />
+          <Route path="/restaurants" element={<RequireStudentAuth><StudentLayout><Restaurants /></StudentLayout></RequireStudentAuth>} />
+          <Route path="/restaurants/:id" element={<RequireStudentAuth><StudentLayout><RestaurantDetail /></StudentLayout></RequireStudentAuth>} />
+          <Route path="/wallet" element={<RequireStudentAuth><StudentLayout><WalletPage /></StudentLayout></RequireStudentAuth>} />
+          <Route path="/history" element={<RequireStudentAuth><StudentLayout><History /></StudentLayout></RequireStudentAuth>} />
+          <Route path="/gift" element={<RequireStudentAuth><StudentLayout><GiftPage /></StudentLayout></RequireStudentAuth>} />
+          <Route path="/card-swap" element={<RequireStudentAuth><StudentLayout><CardSwapPage /></StudentLayout></RequireStudentAuth>} />
+
+          {/* Restaurant routes */}
+          <Route path="/r/dashboard" element={<RequireRestaurantAuth><RestaurantLayout><RestaurantDashboard /></RestaurantLayout></RequireRestaurantAuth>} />
+          <Route path="/r/menu" element={<RequireRestaurantAuth><RestaurantLayout><MenuManagement /></RestaurantLayout></RequireRestaurantAuth>} />
+          <Route path="/r/orders" element={<RequireRestaurantAuth><RestaurantLayout><OrderManagement /></RestaurantLayout></RequireRestaurantAuth>} />
+          <Route path="/r/tokens" element={<RequireRestaurantAuth><RestaurantLayout><TokenRedemptionPage /></RestaurantLayout></RequireRestaurantAuth>} />
+          <Route path="/r/cards" element={<RequireRestaurantAuth><RestaurantLayout><CardRequests /></RestaurantLayout></RequireRestaurantAuth>} />
+          <Route path="/r/reports" element={<RequireRestaurantAuth><RestaurantLayout><StudentReports /></RestaurantLayout></RequireRestaurantAuth>} />
+
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
