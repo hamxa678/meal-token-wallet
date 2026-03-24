@@ -21,6 +21,9 @@ import OrderManagement from "./pages/restaurant/OrderManagement";
 import TokenRedemptionPage from "./pages/restaurant/TokenRedemptionPage";
 import CardRequests from "./pages/restaurant/CardRequests";
 import StudentReports from "./pages/restaurant/StudentReports";
+import StudentCardsList from "./pages/restaurant/StudentCardsList";
+import StudentDetailPage from "./pages/restaurant/StudentDetailPage";
+import SubscriptionPage from "./pages/restaurant/SubscriptionPage";
 
 const queryClient = new QueryClient();
 
@@ -87,6 +90,9 @@ const App = () => (
           <Route path="/r/tokens" element={<RequireRestaurantAuth><RestaurantLayout><TokenRedemptionPage /></RestaurantLayout></RequireRestaurantAuth>} />
           <Route path="/r/cards" element={<RequireRestaurantAuth><RestaurantLayout><CardRequests /></RestaurantLayout></RequireRestaurantAuth>} />
           <Route path="/r/reports" element={<RequireRestaurantAuth><RestaurantLayout><StudentReports /></RestaurantLayout></RequireRestaurantAuth>} />
+          <Route path="/r/students" element={<RequireRestaurantAuth><RestaurantLayout><StudentCardsList /></RestaurantLayout></RequireRestaurantAuth>} />
+          <Route path="/r/students/:studentId" element={<RequireRestaurantAuth><RestaurantLayout><StudentDetailPage /></RestaurantLayout></RequireRestaurantAuth>} />
+          <Route path="/r/subscription" element={<RequireRestaurantAuth><RestaurantLayout><SubscriptionPage /></RestaurantLayout></RequireRestaurantAuth>} />
 
           <Route path="*" element={<NotFound />} />
         </Routes>
