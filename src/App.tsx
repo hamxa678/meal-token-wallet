@@ -21,6 +21,9 @@ import OrderManagement from "./pages/restaurant/OrderManagement";
 import TokenRedemptionPage from "./pages/restaurant/TokenRedemptionPage";
 import CardRequests from "./pages/restaurant/CardRequests";
 import StudentReports from "./pages/restaurant/StudentReports";
+import StudentCardsList from "./pages/restaurant/StudentCardsList";
+import StudentDetailPage from "./pages/restaurant/StudentDetailPage";
+import SubscriptionPage from "./pages/restaurant/SubscriptionPage";
 
 const queryClient = new QueryClient();
 
