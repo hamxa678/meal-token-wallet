@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { ScrollReveal } from "@/components/ScrollReveal";
-import { Store, LogOut, CreditCard, Users, TrendingUp, AlertTriangle } from "lucide-react";
+import { Store, LogOut, CreditCard, Users, TrendingUp, AlertTriangle, Crown } from "lucide-react";
 import { toast } from "sonner";
 import { mockStudentCards, mockRestaurantOrders, mockTokenRedemptions, mockCardRequests } from "@/data/restaurantMock";
 
@@ -35,9 +35,14 @@ export default function RestaurantDashboard() {
               <p className="text-xs text-muted-foreground">{restUser.address || "Restaurant Dashboard"}</p>
             </div>
           </div>
-          <button onClick={handleLogout} className="p-2 rounded-xl hover:bg-secondary active:scale-95 transition-all text-muted-foreground">
-            <LogOut size={18} />
-          </button>
+          <div className="flex items-center gap-1">
+            <button onClick={() => navigate("/r/subscription")} className="p-2 rounded-xl hover:bg-secondary active:scale-95 transition-all text-accent">
+              <Crown size={18} />
+            </button>
+            <button onClick={handleLogout} className="p-2 rounded-xl hover:bg-secondary active:scale-95 transition-all text-muted-foreground">
+              <LogOut size={18} />
+            </button>
+          </div>
         </div>
       </ScrollReveal>
 
@@ -90,11 +95,15 @@ export default function RestaurantDashboard() {
         <div className="px-5 mt-6">
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-display text-lg font-semibold">Student Cards</h2>
-            <button onClick={() => navigate("/r/cards")} className="text-xs font-medium text-accent">View all →</button>
+            <button onClick={() => navigate("/r/students")} className="text-xs font-medium text-accent">View all →</button>
           </div>
           <div className="space-y-2">
             {mockStudentCards.slice(0, 3).map((card) => (
-              <div key={card.studentId} className="rounded-xl bg-card border border-border p-3 flex items-center justify-between">
+              <button
+                key={card.studentId}
+                onClick={() => navigate(`/r/students/${card.studentId}`)}
+                className="w-full rounded-xl bg-card border border-border p-3 flex items-center justify-between hover:bg-secondary/50 active:scale-[0.98] transition-all text-left"
+              >
                 <div className="flex items-center gap-3">
                   <div className="h-9 w-9 rounded-full bg-secondary flex items-center justify-center text-xs font-semibold text-foreground">
                     {card.studentName.split(" ").map(n => n[0]).join("")}
@@ -108,7 +117,7 @@ export default function RestaurantDashboard() {
                   <p className="text-sm font-semibold">€{card.creditBalance.toFixed(2)}</p>
                   <p className="text-xs text-muted-foreground">credit</p>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         </div>

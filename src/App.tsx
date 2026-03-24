@@ -90,6 +90,9 @@ const App = () => (
           <Route path="/r/tokens" element={<RequireRestaurantAuth><RestaurantLayout><TokenRedemptionPage /></RestaurantLayout></RequireRestaurantAuth>} />
           <Route path="/r/cards" element={<RequireRestaurantAuth><RestaurantLayout><CardRequests /></RestaurantLayout></RequireRestaurantAuth>} />
           <Route path="/r/reports" element={<RequireRestaurantAuth><RestaurantLayout><StudentReports /></RestaurantLayout></RequireRestaurantAuth>} />
+          <Route path="/r/students" element={<RequireRestaurantAuth><RestaurantLayout><StudentCardsList /></RestaurantLayout></RequireRestaurantAuth>} />
+          <Route path="/r/students/:studentId" element={<RequireRestaurantAuth><RestaurantLayout><StudentDetailPage /></RestaurantLayout></RequireRestaurantAuth>} />
+          <Route path="/r/subscription" element={<RequireRestaurantAuth><RestaurantLayout><SubscriptionPage /></RestaurantLayout></RequireRestaurantAuth>} />
 
           <Route path="*" element={<NotFound />} />
         </Routes>
