@@ -1,10 +1,11 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useCallback } from "react";
 import { ScrollReveal } from "@/components/ScrollReveal";
-import { CheckCircle2, XCircle, Zap, Plus, X, Pencil, Search } from "lucide-react";
+import { CheckCircle2, XCircle, Zap, Plus, X, Pencil, Search, Camera, ScanLine } from "lucide-react";
 import { toast } from "sonner";
 import { mockTokenRedemptions, mockStudentCards } from "@/data/restaurantMock";
 import type { TokenRedemption } from "@/data/restaurantMock";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const TOKEN_DEFAULTS: Record<"lunch" | "dinner", number> = {
   lunch: 4.3,
