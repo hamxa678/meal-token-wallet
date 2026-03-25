@@ -1,10 +1,11 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useCallback } from "react";
 import { ScrollReveal } from "@/components/ScrollReveal";
-import { CheckCircle2, XCircle, Zap, Plus, X, Pencil, Search } from "lucide-react";
+import { CheckCircle2, XCircle, Zap, Plus, X, Pencil, Search, Camera, ScanLine } from "lucide-react";
 import { toast } from "sonner";
 import { mockTokenRedemptions, mockStudentCards } from "@/data/restaurantMock";
 import type { TokenRedemption } from "@/data/restaurantMock";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const TOKEN_DEFAULTS: Record<"lunch" | "dinner", number> = {
   lunch: 4.3,
@@ -27,6 +28,62 @@ export default function TokenRedemptionPage() {
 
   // Edit state
   const [editingId, setEditingId] = useState<string | null>(null);
+
+  // Camera scan state
+  const [showCamera, setShowCamera] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [cameraReady, setCameraReady] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const startCamera = useCallback(async () => {
+    setShowCamera(true);
+    setCameraReady(false);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } },
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.onloadedmetadata = () => setCameraReady(true);
+      }
+    } catch {
+      toast.error("Camera access denied or unavailable");
+      setShowCamera(false);
+    }
+  }, []);
+
+  const stopCamera = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    setShowCamera(false);
+    setCameraReady(false);
+    setScanning(false);
+  }, []);
+
+  const captureAndScan = useCallback(() => {
+    if (!videoRef.current || !canvasRef.current) return;
+    setScanning(true);
+
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d")?.drawImage(video, 0, 0);
+
+    // Simulate AI OCR processing with a brief delay
+    setTimeout(() => {
+      // Pick a random mock student to simulate a successful scan
+      const randomStudent = mockStudentCards[Math.floor(Math.random() * mockStudentCards.length)];
+      setSelectedStudentId(randomStudent.studentId);
+      setSearchQuery(randomStudent.studentName);
+      setShowSearchResults(false);
+      toast.success(`Card scanned: ${randomStudent.studentName} (${randomStudent.studentId})`);
+      stopCamera();
+    }, 1500);
+  }, [stopCamera]);
 
   const filtered = filter === "all" ? redemptions : redemptions.filter((r) => r.status === filter);
   const successCount = redemptions.filter((r) => r.status === "success").length;
@@ -157,19 +214,29 @@ export default function TokenRedemptionPage() {
             {/* Student search */}
             <div className="relative">
               <label className="text-xs text-muted-foreground mb-1 block">Search Student</label>
-              <div className="relative">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  placeholder="Type student name or ID…"
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setShowSearchResults(true);
-                    if (!e.target.value.trim()) setSelectedStudentId(null);
-                  }}
-                  onFocus={() => searchQuery.trim() && setShowSearchResults(true)}
-                  className="rounded-xl pl-9"
-                />
+              <div className="relative flex gap-2">
+                <div className="relative flex-1">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    placeholder="Type student name or ID…"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setShowSearchResults(true);
+                      if (!e.target.value.trim()) setSelectedStudentId(null);
+                    }}
+                    onFocus={() => searchQuery.trim() && setShowSearchResults(true)}
+                    className="rounded-xl pl-9"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={startCamera}
+                  className="flex items-center justify-center w-10 h-10 rounded-xl bg-accent/10 text-accent hover:bg-accent/20 active:scale-95 transition-all"
+                  title="Scan student card with camera"
+                >
+                  <Camera size={18} />
+                </button>
               </div>
               {selectedStudent && !showSearchResults && (
                 <p className="text-xs text-accent mt-1">
@@ -345,6 +412,56 @@ export default function TokenRedemptionPage() {
           </ScrollReveal>
         ))}
       </div>
+
+      {/* Camera Scanner Dialog */}
+      <Dialog open={showCamera} onOpenChange={(open) => { if (!open) stopCamera(); }}>
+        <DialogContent className="sm:max-w-md p-0 overflow-hidden">
+          <DialogHeader className="p-4 pb-2">
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <ScanLine size={18} className="text-accent" />
+              Scan Student Card
+            </DialogTitle>
+          </DialogHeader>
+          <div className="relative bg-black aspect-video">
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              className="w-full h-full object-cover"
+            />
+            <canvas ref={canvasRef} className="hidden" />
+            {/* Scan overlay */}
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <div className="w-[70%] h-[55%] border-2 border-accent/60 rounded-xl relative">
+                <div className="absolute -top-0.5 -left-0.5 w-5 h-5 border-t-[3px] border-l-[3px] border-accent rounded-tl-lg" />
+                <div className="absolute -top-0.5 -right-0.5 w-5 h-5 border-t-[3px] border-r-[3px] border-accent rounded-tr-lg" />
+                <div className="absolute -bottom-0.5 -left-0.5 w-5 h-5 border-b-[3px] border-l-[3px] border-accent rounded-bl-lg" />
+                <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 border-b-[3px] border-r-[3px] border-accent rounded-br-lg" />
+              </div>
+            </div>
+            {scanning && (
+              <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center gap-3">
+                <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+                <p className="text-white text-sm font-medium">Scanning card…</p>
+              </div>
+            )}
+          </div>
+          <div className="p-4 pt-2 space-y-2">
+            <p className="text-xs text-muted-foreground text-center">
+              Position the student debit card within the frame
+            </p>
+            <button
+              onClick={captureAndScan}
+              disabled={!cameraReady || scanning}
+              className="w-full rounded-xl bg-accent py-3 text-sm font-bold text-accent-foreground active:scale-[0.97] transition-transform disabled:opacity-50 flex items-center justify-center gap-2"
+            >
+              <Camera size={16} />
+              {scanning ? "Scanning…" : "Capture & Scan"}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
