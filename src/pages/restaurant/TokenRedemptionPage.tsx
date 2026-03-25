@@ -29,6 +29,62 @@ export default function TokenRedemptionPage() {
   // Edit state
   const [editingId, setEditingId] = useState<string | null>(null);
 
+  // Camera scan state
+  const [showCamera, setShowCamera] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [cameraReady, setCameraReady] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const startCamera = useCallback(async () => {
+    setShowCamera(true);
+    setCameraReady(false);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } },
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.onloadedmetadata = () => setCameraReady(true);
+      }
+    } catch {
+      toast.error("Camera access denied or unavailable");
+      setShowCamera(false);
+    }
+  }, []);
+
+  const stopCamera = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    setShowCamera(false);
+    setCameraReady(false);
+    setScanning(false);
+  }, []);
+
+  const captureAndScan = useCallback(() => {
+    if (!videoRef.current || !canvasRef.current) return;
+    setScanning(true);
+
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d")?.drawImage(video, 0, 0);
+
+    // Simulate AI OCR processing with a brief delay
+    setTimeout(() => {
+      // Pick a random mock student to simulate a successful scan
+      const randomStudent = mockStudentCards[Math.floor(Math.random() * mockStudentCards.length)];
+      setSelectedStudentId(randomStudent.studentId);
+      setSearchQuery(randomStudent.studentName);
+      setShowSearchResults(false);
+      toast.success(`Card scanned: ${randomStudent.studentName} (${randomStudent.studentId})`);
+      stopCamera();
+    }, 1500);
+  }, [stopCamera]);
+
   const filtered = filter === "all" ? redemptions : redemptions.filter((r) => r.status === filter);
   const successCount = redemptions.filter((r) => r.status === "success").length;
   const failedCount = redemptions.filter((r) => r.status === "failed").length;
