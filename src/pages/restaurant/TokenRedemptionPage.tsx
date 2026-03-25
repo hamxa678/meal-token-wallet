@@ -214,19 +214,29 @@ export default function TokenRedemptionPage() {
             {/* Student search */}
             <div className="relative">
               <label className="text-xs text-muted-foreground mb-1 block">Search Student</label>
-              <div className="relative">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  placeholder="Type student name or ID…"
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setShowSearchResults(true);
-                    if (!e.target.value.trim()) setSelectedStudentId(null);
-                  }}
-                  onFocus={() => searchQuery.trim() && setShowSearchResults(true)}
-                  className="rounded-xl pl-9"
-                />
+              <div className="relative flex gap-2">
+                <div className="relative flex-1">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    placeholder="Type student name or ID…"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setShowSearchResults(true);
+                      if (!e.target.value.trim()) setSelectedStudentId(null);
+                    }}
+                    onFocus={() => searchQuery.trim() && setShowSearchResults(true)}
+                    className="rounded-xl pl-9"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={startCamera}
+                  className="flex items-center justify-center w-10 h-10 rounded-xl bg-accent/10 text-accent hover:bg-accent/20 active:scale-95 transition-all"
+                  title="Scan student card with camera"
+                >
+                  <Camera size={18} />
+                </button>
               </div>
               {selectedStudent && !showSearchResults && (
                 <p className="text-xs text-accent mt-1">
