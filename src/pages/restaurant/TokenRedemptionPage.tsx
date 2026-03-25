@@ -412,6 +412,56 @@ export default function TokenRedemptionPage() {
           </ScrollReveal>
         ))}
       </div>
+
+      {/* Camera Scanner Dialog */}
+      <Dialog open={showCamera} onOpenChange={(open) => { if (!open) stopCamera(); }}>
+        <DialogContent className="sm:max-w-md p-0 overflow-hidden">
+          <DialogHeader className="p-4 pb-2">
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <ScanLine size={18} className="text-accent" />
+              Scan Student Card
+            </DialogTitle>
+          </DialogHeader>
+          <div className="relative bg-black aspect-video">
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              className="w-full h-full object-cover"
+            />
+            <canvas ref={canvasRef} className="hidden" />
+            {/* Scan overlay */}
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <div className="w-[70%] h-[55%] border-2 border-accent/60 rounded-xl relative">
+                <div className="absolute -top-0.5 -left-0.5 w-5 h-5 border-t-[3px] border-l-[3px] border-accent rounded-tl-lg" />
+                <div className="absolute -top-0.5 -right-0.5 w-5 h-5 border-t-[3px] border-r-[3px] border-accent rounded-tr-lg" />
+                <div className="absolute -bottom-0.5 -left-0.5 w-5 h-5 border-b-[3px] border-l-[3px] border-accent rounded-bl-lg" />
+                <div className="absolute -bottom-0.5 -right-0.5 w-5 h-5 border-b-[3px] border-r-[3px] border-accent rounded-br-lg" />
+              </div>
+            </div>
+            {scanning && (
+              <div className="absolute inset-0 bg-black/50 flex flex-col items-center justify-center gap-3">
+                <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+                <p className="text-white text-sm font-medium">Scanning card…</p>
+              </div>
+            )}
+          </div>
+          <div className="p-4 pt-2 space-y-2">
+            <p className="text-xs text-muted-foreground text-center">
+              Position the student debit card within the frame
+            </p>
+            <button
+              onClick={captureAndScan}
+              disabled={!cameraReady || scanning}
+              className="w-full rounded-xl bg-accent py-3 text-sm font-bold text-accent-foreground active:scale-[0.97] transition-transform disabled:opacity-50 flex items-center justify-center gap-2"
+            >
+              <Camera size={16} />
+              {scanning ? "Scanning…" : "Capture & Scan"}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
