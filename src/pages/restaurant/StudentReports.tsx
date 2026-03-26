@@ -1,9 +1,26 @@
+import { useState, useCallback } from "react";
 import { ScrollReveal } from "@/components/ScrollReveal";
+import { Search } from "lucide-react";
 import { mockStudentReports } from "@/data/restaurantMock";
+import { useCameraScanner, CameraScannerDialog, CameraButton } from "@/components/CameraScanner";
 
 export default function StudentReports() {
-  const totalSpent = mockStudentReports.reduce((s, r) => s + r.totalSpent, 0);
-  const totalOrders = mockStudentReports.reduce((s, r) => s + r.totalOrders, 0);
+  const [search, setSearch] = useState("");
+
+  const handleScan = useCallback((studentId: string, studentName: string) => {
+    setSearch(studentName);
+  }, []);
+
+  const scanner = useCameraScanner({ onScan: handleScan });
+
+  const filtered = mockStudentReports.filter(
+    (r) =>
+      r.studentName.toLowerCase().includes(search.toLowerCase()) ||
+      r.studentId.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const totalSpent = filtered.reduce((s, r) => s + r.totalSpent, 0);
+  const totalOrders = filtered.reduce((s, r) => s + r.totalOrders, 0);
 
   return (
     <div className="min-h-screen pb-24">
@@ -11,6 +28,25 @@ export default function StudentReports() {
         <div className="px-5 pt-14 pb-2">
           <h1 className="font-display text-2xl font-bold tracking-tight">Student Reports</h1>
           <p className="text-sm text-muted-foreground mt-1">Overview of all student activity</p>
+        </div>
+      </ScrollReveal>
+
+      {/* Search */}
+      <ScrollReveal delay={40}>
+        <div className="px-5 mt-2">
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <input
+                type="text"
+                placeholder="Search by name or ID..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full rounded-xl border border-border bg-card pl-9 pr-4 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+            </div>
+            <CameraButton onClick={scanner.startCamera} />
+          </div>
         </div>
       </ScrollReveal>
 
@@ -33,9 +69,11 @@ export default function StudentReports() {
       {/* Student Table */}
       <ScrollReveal delay={120}>
         <div className="px-5 mt-6">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">All Students</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+            {search ? `Results (${filtered.length})` : "All Students"}
+          </p>
           <div className="space-y-2">
-            {mockStudentReports.map((report) => (
+            {filtered.map((report) => (
               <div key={report.studentId} className="rounded-xl bg-card border border-border p-4">
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-3">
@@ -72,9 +110,16 @@ export default function StudentReports() {
                 </div>
               </div>
             ))}
+            {filtered.length === 0 && (
+              <div className="rounded-xl bg-card border border-border p-8 text-center text-sm text-muted-foreground">
+                No students found
+              </div>
+            )}
           </div>
         </div>
       </ScrollReveal>
+
+      <CameraScannerDialog {...scanner} />
     </div>
   );
 }

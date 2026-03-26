@@ -1,12 +1,19 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { Search, ArrowLeft, CreditCard, Users } from "lucide-react";
 import { mockStudentCards } from "@/data/restaurantMock";
+import { useCameraScanner, CameraScannerDialog, CameraButton } from "@/components/CameraScanner";
 
 export default function StudentCardsList() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
+
+  const handleScan = useCallback((studentId: string, studentName: string) => {
+    setSearch(studentName);
+  }, []);
+
+  const scanner = useCameraScanner({ onScan: handleScan });
 
   const filtered = mockStudentCards.filter(
     (c) =>
@@ -56,15 +63,18 @@ export default function StudentCardsList() {
       {/* Search */}
       <ScrollReveal delay={80}>
         <div className="px-5 mt-4">
-          <div className="relative">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="text"
-              placeholder="Search by name or ID..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-xl border border-border bg-card pl-9 pr-4 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-            />
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <input
+                type="text"
+                placeholder="Search by name or ID..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full rounded-xl border border-border bg-card pl-9 pr-4 py-2.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+            </div>
+            <CameraButton onClick={scanner.startCamera} />
           </div>
         </div>
       </ScrollReveal>
@@ -103,6 +113,8 @@ export default function StudentCardsList() {
           </div>
         )}
       </div>
+
+      <CameraScannerDialog {...scanner} />
     </div>
   );
 }
