@@ -1,11 +1,12 @@
 import { NavLink as RouterNavLink, useLocation } from "react-router-dom";
-import { LayoutDashboard, UtensilsCrossed, CreditCard, Users, ClipboardList, ScrollText } from "lucide-react";
+import { LayoutDashboard, UtensilsCrossed, CreditCard, Users, ClipboardList, ScrollText, Zap } from "lucide-react";
 
 const links = [
   { to: "/r/dashboard", icon: LayoutDashboard, label: "Home" },
   { to: "/r/orders", icon: ClipboardList, label: "Orders" },
   { to: "/r/menu", icon: UtensilsCrossed, label: "Menu" },
   { to: "/r/tokens", icon: CreditCard, label: "Tokens" },
+  { to: "/r/welfare", icon: Zap, label: "360" },
   { to: "/r/cards", icon: Users, label: "Cards" },
   { to: "/r/reports", icon: ScrollText, label: "Reports" },
 ];

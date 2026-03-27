@@ -14,6 +14,7 @@ import WalletPage from "./pages/WalletPage";
 import History from "./pages/History";
 import GiftPage from "./pages/GiftPage";
 import CardSwapPage from "./pages/CardSwapPage";
+import WelfareRedemptionPage from "./pages/WelfareRedemptionPage";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import NotFound from "./pages/NotFound";
@@ -26,6 +27,7 @@ import StudentReports from "./pages/restaurant/StudentReports";
 import StudentCardsList from "./pages/restaurant/StudentCardsList";
 import StudentDetailPage from "./pages/restaurant/StudentDetailPage";
 import SubscriptionPage from "./pages/restaurant/SubscriptionPage";
+import WelfareRequestsPage from "./pages/restaurant/WelfareRequestsPage";
 import AdminLogin from "./pages/admin/AdminLogin";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminRestaurants from "./pages/admin/AdminRestaurants";
@@ -115,6 +117,7 @@ const App = () => (
           <Route path="/history" element={<RequireStudentAuth><StudentLayout><History /></StudentLayout></RequireStudentAuth>} />
           <Route path="/gift" element={<RequireStudentAuth><StudentLayout><GiftPage /></StudentLayout></RequireStudentAuth>} />
           <Route path="/card-swap" element={<RequireStudentAuth><StudentLayout><CardSwapPage /></StudentLayout></RequireStudentAuth>} />
+          <Route path="/welfare" element={<RequireStudentAuth><StudentLayout><WelfareRedemptionPage /></StudentLayout></RequireStudentAuth>} />
 
           {/* Restaurant routes */}
           <Route path="/r/dashboard" element={<RequireRestaurantAuth><RestaurantLayout><RestaurantDashboard /></RestaurantLayout></RequireRestaurantAuth>} />
@@ -126,6 +129,7 @@ const App = () => (
           <Route path="/r/students" element={<RequireRestaurantAuth><RestaurantLayout><StudentCardsList /></RestaurantLayout></RequireRestaurantAuth>} />
           <Route path="/r/students/:studentId" element={<RequireRestaurantAuth><RestaurantLayout><StudentDetailPage /></RestaurantLayout></RequireRestaurantAuth>} />
           <Route path="/r/subscription" element={<RequireRestaurantAuth><RestaurantLayout><SubscriptionPage /></RestaurantLayout></RequireRestaurantAuth>} />
+          <Route path="/r/welfare" element={<RequireRestaurantAuth><RestaurantLayout><WelfareRequestsPage /></RestaurantLayout></RequireRestaurantAuth>} />
 
           {/* Admin routes */}
           <Route path="/admin/login" element={<AdminLogin />} />

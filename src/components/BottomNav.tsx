@@ -1,12 +1,13 @@
 import { NavLink as RouterNavLink, useLocation } from "react-router-dom";
-import { Home, UtensilsCrossed, Wallet, Gift, ArrowLeftRight } from "lucide-react";
+import { Home, UtensilsCrossed, Wallet, Gift, CreditCard, Zap } from "lucide-react";
 
 const links = [
   { to: "/", icon: Home, label: "Home" },
   { to: "/restaurants", icon: UtensilsCrossed, label: "Eat" },
   { to: "/wallet", icon: Wallet, label: "Wallet" },
   { to: "/gift", icon: Gift, label: "Gift" },
-  { to: "/card-swap", icon: ArrowLeftRight, label: "Swap" },
+  { to: "/card-swap", icon: CreditCard, label: "Card" },
+  { to: "/welfare", icon: Zap, label: "360" },
 ];
 
 export function BottomNav() {
