@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import {
-  Bell, CheckCircle2, XCircle, Clock, User, Zap, Timer, Copy,
+  Bell, CheckCircle2, XCircle, Clock, User, Zap, Timer, Copy, MessageSquare,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -16,6 +16,7 @@ interface WelfareRequest {
   code?: string;
   codeReceivedAt?: number;
   failureReason?: string;
+  timerExpired?: boolean;
   time: string;
 }
 
@@ -42,6 +43,15 @@ const MOCK_INCOMING: WelfareRequest[] = [
   },
 ];
 
+const PREDEFINED_FAILURE_MESSAGES = [
+  "POS could not process the code",
+  "Token code expired on POS",
+  "Network error during redemption",
+  "Invalid token code",
+  "Student account issue — contact admin",
+  "Technical error — please try again later",
+];
+
 function CountdownTimer({ startTime, onExpire }: { startTime: number; onExpire: () => void }) {
   const [seconds, setSeconds] = useState(60);
   const expired = useRef(false);
@@ -62,6 +72,7 @@ function CountdownTimer({ startTime, onExpire }: { startTime: number; onExpire: 
 
   const pct = (seconds / 60) * 100;
   const isUrgent = seconds <= 15;
+  const isExpired = seconds === 0;
 
   return (
     <div className="flex items-center gap-3">
@@ -73,18 +84,96 @@ function CountdownTimer({ startTime, onExpire }: { startTime: number; onExpire: 
             strokeDasharray={`${2 * Math.PI * 24}`}
             strokeDashoffset={`${2 * Math.PI * 24 * (1 - pct / 100)}`}
             strokeLinecap="round"
-            className={`transition-all duration-200 ${isUrgent ? "stroke-destructive" : "stroke-accent"}`}
+            className={`transition-all duration-200 ${isExpired ? "stroke-destructive" : isUrgent ? "stroke-destructive" : "stroke-accent"}`}
           />
         </svg>
-        <span className={`absolute inset-0 flex items-center justify-center text-sm font-bold ${isUrgent ? "text-destructive" : "text-foreground"}`}>
-          {seconds}s
+        <span className={`absolute inset-0 flex items-center justify-center text-sm font-bold ${isExpired || isUrgent ? "text-destructive" : "text-foreground"}`}>
+          {isExpired ? "0s" : `${seconds}s`}
         </span>
       </div>
       <div>
-        <p className={`text-sm font-semibold ${isUrgent ? "text-destructive" : "text-foreground"}`}>
-          {isUrgent ? "Hurry!" : "Time remaining"}
+        <p className={`text-sm font-semibold ${isExpired ? "text-destructive" : isUrgent ? "text-destructive" : "text-foreground"}`}>
+          {isExpired ? "Time's up!" : isUrgent ? "Hurry!" : "Time remaining"}
         </p>
-        <p className="text-xs text-muted-foreground">Redeem this code on POS before it expires</p>
+        <p className="text-xs text-muted-foreground">
+          {isExpired
+            ? "You can still mark as Redeemed or Failed"
+            : "Redeem this code on POS before it expires"}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function FailureMessagePicker({
+  onSubmit,
+  onCancel,
+}: {
+  onSubmit: (message: string) => void;
+  onCancel: () => void;
+}) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const [custom, setCustom] = useState("");
+
+  const finalMessage = selected === "__custom" ? custom : selected;
+
+  return (
+    <div className="mt-3 rounded-xl border border-destructive/20 bg-destructive/5 p-3 space-y-3 animate-in slide-in-from-bottom-2">
+      <div className="flex items-center gap-2">
+        <MessageSquare size={14} className="text-destructive" />
+        <p className="text-xs font-semibold text-destructive">Reason for failure</p>
+      </div>
+
+      <div className="space-y-1.5">
+        {PREDEFINED_FAILURE_MESSAGES.map((msg) => (
+          <button
+            key={msg}
+            onClick={() => { setSelected(msg); setCustom(""); }}
+            className={`w-full text-left text-xs px-3 py-2 rounded-lg border transition-colors ${
+              selected === msg
+                ? "border-destructive bg-destructive/10 text-destructive font-medium"
+                : "border-border bg-card text-foreground hover:bg-secondary"
+            }`}
+          >
+            {msg}
+          </button>
+        ))}
+
+        <button
+          onClick={() => setSelected("__custom")}
+          className={`w-full text-left text-xs px-3 py-2 rounded-lg border transition-colors ${
+            selected === "__custom"
+              ? "border-destructive bg-destructive/10 text-destructive font-medium"
+              : "border-border bg-card text-foreground hover:bg-secondary"
+          }`}
+        >
+          Write custom message…
+        </button>
+
+        {selected === "__custom" && (
+          <textarea
+            value={custom}
+            onChange={(e) => setCustom(e.target.value)}
+            placeholder="Describe the issue…"
+            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs min-h-[60px] focus:outline-none focus:ring-2 focus:ring-ring"
+          />
+        )}
+      </div>
+
+      <div className="flex gap-2">
+        <button
+          onClick={onCancel}
+          className="flex-1 rounded-xl bg-secondary py-2 text-xs font-medium text-muted-foreground active:scale-[0.97] transition-transform"
+        >
+          Cancel
+        </button>
+        <button
+          onClick={() => finalMessage && onSubmit(finalMessage)}
+          disabled={!finalMessage || (selected === "__custom" && !custom.trim())}
+          className="flex-1 rounded-xl bg-destructive py-2 text-xs font-semibold text-destructive-foreground disabled:opacity-40 active:scale-[0.97] transition-transform"
+        >
+          Confirm Failed
+        </button>
       </div>
     </div>
   );
@@ -92,9 +181,9 @@ function CountdownTimer({ startTime, onExpire }: { startTime: number; onExpire: 
 
 export default function WelfareRequestsPage() {
   const [requests, setRequests] = useState<WelfareRequest[]>(MOCK_INCOMING);
+  const [showFailurePicker, setShowFailurePicker] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  // Play notification sound for pending requests
   useEffect(() => {
     const hasPending = requests.some((r) => r.status === "pending");
     if (hasPending) {
@@ -113,7 +202,6 @@ export default function WelfareRequestsPage() {
     );
     toast.success("Request approved. Waiting for student to send code…");
 
-    // Simulate student sending code after 3 seconds
     setTimeout(() => {
       const mockCode = `WF${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
       setRequests((prev) =>
@@ -141,6 +229,7 @@ export default function WelfareRequestsPage() {
     setRequests((prev) =>
       prev.map((r) => r.id === id ? { ...r, status: "redeemed" as const } : r)
     );
+    setShowFailurePicker(null);
     toast.success("Token redeemed successfully! ✓");
   }, []);
 
@@ -148,18 +237,20 @@ export default function WelfareRequestsPage() {
     setRequests((prev) =>
       prev.map((r) => r.id === id ? { ...r, status: "failed" as const, failureReason: reason } : r)
     );
+    setShowFailurePicker(null);
     toast.error("Redemption marked as failed.");
   }, []);
 
-  const handleCodeExpired = useCallback((id: string) => {
+  const handleTimerExpired = useCallback((id: string) => {
+    // Don't auto-fail — just mark timer as expired so UI shows "time's up" but keeps buttons
     setRequests((prev) =>
       prev.map((r) =>
         r.id === id && r.status === "code_received"
-          ? { ...r, status: "failed" as const, failureReason: "Token code expired — 1 minute timer elapsed" }
+          ? { ...r, timerExpired: true }
           : r
       )
     );
-    toast.error("Code expired! 1 minute timer ran out.");
+    toast("⏱ Timer expired — please mark Redeemed or Failed manually.", { duration: 5000 });
   }, []);
 
   const copyCode = (code: string) => {
@@ -180,13 +271,19 @@ export default function WelfareRequestsPage() {
         </div>
       </ScrollReveal>
 
-      {/* Code Received — URGENT (top priority) */}
+      {/* Code Received — URGENT */}
       {codeReceived.map((req) => (
         <ScrollReveal key={req.id} delay={30}>
-          <div className="mx-5 mt-3 rounded-2xl border-2 border-accent/50 bg-accent/5 p-4 animate-pulse-once">
+          <div className={`mx-5 mt-3 rounded-2xl border-2 p-4 ${
+            req.timerExpired
+              ? "border-destructive/30 bg-destructive/5"
+              : "border-accent/50 bg-accent/5 animate-pulse-once"
+          }`}>
             <div className="flex items-center gap-2 mb-3">
-              <Zap size={16} className="text-accent" />
-              <p className="text-xs font-bold uppercase tracking-wider text-accent">Code Received — Act Now!</p>
+              <Zap size={16} className={req.timerExpired ? "text-destructive" : "text-accent"} />
+              <p className={`text-xs font-bold uppercase tracking-wider ${req.timerExpired ? "text-destructive" : "text-accent"}`}>
+                {req.timerExpired ? "Timer Expired — Mark Status" : "Code Received — Act Now!"}
+              </p>
             </div>
 
             <div className="flex items-center gap-3 mb-3">
@@ -201,7 +298,7 @@ export default function WelfareRequestsPage() {
             <div className="rounded-xl bg-card border border-border p-3 flex items-center justify-between mb-3">
               <div>
                 <p className="text-xs text-muted-foreground">Token Code</p>
-                <p className="text-2xl font-mono font-bold tracking-[0.2em]">{req.code}</p>
+                <p className={`text-2xl font-mono font-bold tracking-[0.2em] ${req.timerExpired ? "text-muted-foreground" : ""}`}>{req.code}</p>
               </div>
               <button onClick={() => copyCode(req.code!)} className="p-2 rounded-lg hover:bg-secondary transition-colors">
                 <Copy size={16} className="text-muted-foreground" />
@@ -209,11 +306,20 @@ export default function WelfareRequestsPage() {
             </div>
 
             {/* Countdown */}
-            {req.codeReceivedAt && (
+            {req.codeReceivedAt && !req.timerExpired && (
               <CountdownTimer
                 startTime={req.codeReceivedAt}
-                onExpire={() => handleCodeExpired(req.id)}
+                onExpire={() => handleTimerExpired(req.id)}
               />
+            )}
+
+            {req.timerExpired && (
+              <div className="flex items-center gap-2 rounded-lg bg-destructive/10 px-3 py-2 mb-2">
+                <Clock size={14} className="text-destructive" />
+                <p className="text-xs text-destructive font-medium">
+                  1 minute elapsed — did you redeem on POS? Please confirm below.
+                </p>
+              </div>
             )}
 
             <p className="text-xs text-muted-foreground mt-2 capitalize">
@@ -221,20 +327,27 @@ export default function WelfareRequestsPage() {
             </p>
 
             {/* Actions */}
-            <div className="flex gap-2 mt-3">
-              <button
-                onClick={() => handleMarkRedeemed(req.id)}
-                className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-accent py-2.5 text-xs font-semibold text-accent-foreground active:scale-[0.97] transition-transform"
-              >
-                <CheckCircle2 size={14} /> Redeemed
-              </button>
-              <button
-                onClick={() => handleMarkFailed(req.id, "POS could not process the code")}
-                className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-destructive/10 py-2.5 text-xs font-semibold text-destructive active:scale-[0.97] transition-transform"
-              >
-                <XCircle size={14} /> Failed
-              </button>
-            </div>
+            {showFailurePicker !== req.id ? (
+              <div className="flex gap-2 mt-3">
+                <button
+                  onClick={() => handleMarkRedeemed(req.id)}
+                  className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-accent py-2.5 text-xs font-semibold text-accent-foreground active:scale-[0.97] transition-transform"
+                >
+                  <CheckCircle2 size={14} /> Redeemed
+                </button>
+                <button
+                  onClick={() => setShowFailurePicker(req.id)}
+                  className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-destructive/10 py-2.5 text-xs font-semibold text-destructive active:scale-[0.97] transition-transform"
+                >
+                  <XCircle size={14} /> Failed
+                </button>
+              </div>
+            ) : (
+              <FailureMessagePicker
+                onSubmit={(msg) => handleMarkFailed(req.id, msg)}
+                onCancel={() => setShowFailurePicker(null)}
+              />
+            )}
           </div>
         </ScrollReveal>
       ))}
@@ -339,7 +452,7 @@ export default function WelfareRequestsPage() {
                       <p className="text-sm font-medium">{req.studentName}</p>
                       <p className="text-xs text-muted-foreground capitalize">{req.tokenType} · €{req.tokenAmount.toFixed(2)}</p>
                       {req.failureReason && (
-                        <p className="text-[10px] text-destructive mt-0.5">{req.failureReason}</p>
+                        <p className="text-[10px] text-destructive mt-0.5">💬 {req.failureReason}</p>
                       )}
                     </div>
                   </div>
