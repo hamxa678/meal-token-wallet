@@ -1,10 +1,183 @@
 import { useState } from "react";
 import { ScrollReveal } from "@/components/ScrollReveal";
-import { myCreditedRestaurants } from "@/data/mock";
-import { ArrowLeftRight, ArrowRight, CheckCircle2 } from "lucide-react";
+import { mockRestaurants, myCreditedRestaurants } from "@/data/mock";
+import { ArrowLeftRight, ArrowRight, CheckCircle2, CreditCard, Plus } from "lucide-react";
 import { toast } from "sonner";
 
+type Tab = "deposit" | "swap";
+
 export default function CardSwapPage() {
+  const [tab, setTab] = useState<Tab>("deposit");
+
+  return (
+    <div className="min-h-screen pb-24">
+      <header className="px-5 pt-12 pb-2">
+        <ScrollReveal>
+          <h1 className="font-display text-2xl font-bold tracking-tight">Submit Card</h1>
+          <p className="mt-1 text-sm text-muted-foreground text-pretty">
+            Deposit your debit card at a restaurant or swap between restaurants.
+          </p>
+        </ScrollReveal>
+      </header>
+
+      {/* Tab switcher */}
+      <ScrollReveal delay={60}>
+        <div className="mx-5 mt-2 flex rounded-xl bg-secondary p-1 gap-1">
+          <button
+            onClick={() => setTab("deposit")}
+            className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-medium transition-all ${
+              tab === "deposit" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
+            }`}
+          >
+            <CreditCard size={14} /> Deposit Card
+          </button>
+          <button
+            onClick={() => setTab("swap")}
+            className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-medium transition-all ${
+              tab === "swap" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"
+            }`}
+          >
+            <ArrowLeftRight size={14} /> Swap Card
+          </button>
+        </div>
+      </ScrollReveal>
+
+      {tab === "deposit" ? <DepositTab /> : <SwapTab />}
+    </div>
+  );
+}
+
+/* ── Deposit Tab ── */
+function DepositTab() {
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+
+  const depositedIds = new Set(myCreditedRestaurants.map((r) => r.id));
+  const availableRestaurants = mockRestaurants.filter((r) => !depositedIds.has(r.id));
+
+  const handleSubmit = () => {
+    if (!selectedId) return;
+    const restaurant = mockRestaurants.find((r) => r.id === selectedId);
+    toast.success(`Card deposit request sent to ${restaurant?.name}`);
+    setSubmitted(true);
+  };
+
+  if (submitted) {
+    const restaurant = mockRestaurants.find((r) => r.id === selectedId);
+    return (
+      <ScrollReveal className="px-5 pt-8">
+        <div className="flex flex-col items-center rounded-2xl border border-accent/20 bg-accent/5 p-8 text-center">
+          <CheckCircle2 size={48} className="text-accent" />
+          <h2 className="mt-4 font-display text-lg font-bold">Request Submitted</h2>
+          <p className="mt-2 text-sm text-muted-foreground text-pretty max-w-xs">
+            Your card deposit request to <span className="font-semibold text-foreground">{restaurant?.name}</span> has been sent. You'll be notified once the restaurant confirms.
+          </p>
+          <button
+            onClick={() => { setSelectedId(null); setSubmitted(false); }}
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground active:scale-95 transition-transform"
+          >
+            <Plus size={14} /> New Request
+          </button>
+        </div>
+      </ScrollReveal>
+    );
+  }
+
+  return (
+    <>
+      {/* Info */}
+      <ScrollReveal className="px-5 pt-4" delay={100}>
+        <div className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+            <CreditCard size={20} className="text-primary" />
+          </div>
+          <div>
+            <p className="text-sm font-medium">How card deposit works</p>
+            <p className="mt-0.5 text-xs text-muted-foreground leading-relaxed">
+              Choose a restaurant where you'd like to deposit your debit card. The restaurant needs to accept your request before you can start using tokens and credits there.
+            </p>
+          </div>
+        </div>
+      </ScrollReveal>
+
+      {/* Already deposited */}
+      {myCreditedRestaurants.length > 0 && (
+        <ScrollReveal className="px-5 pt-5" delay={120}>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+            Card already deposited ({myCreditedRestaurants.length})
+          </p>
+          <div className="space-y-2">
+            {myCreditedRestaurants.map((r) => (
+              <div key={r.id} className="flex items-center gap-3 rounded-xl border border-accent/20 bg-accent/5 p-3">
+                <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-muted">
+                  <img src={r.image} alt={r.name} className="h-full w-full object-cover" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-sm truncate">{r.name}</p>
+                  <p className="text-xs text-muted-foreground">Since {r.cardDepositedDate}</p>
+                </div>
+                <CheckCircle2 size={16} className="text-accent shrink-0" />
+              </div>
+            ))}
+          </div>
+        </ScrollReveal>
+      )}
+
+      {/* Available restaurants */}
+      <section className="px-5 pt-5">
+        <ScrollReveal delay={160}>
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+            Choose a restaurant to deposit
+          </p>
+        </ScrollReveal>
+        {availableRestaurants.length === 0 ? (
+          <ScrollReveal delay={180}>
+            <div className="rounded-xl bg-card border border-border p-6 text-center text-sm text-muted-foreground">
+              You've deposited your card at all available restaurants.
+            </div>
+          </ScrollReveal>
+        ) : (
+          <div className="space-y-2">
+            {availableRestaurants.map((r, i) => (
+              <ScrollReveal key={r.id} delay={180 + i * 50}>
+                <button
+                  onClick={() => setSelectedId(r.id)}
+                  className={`flex w-full items-center gap-3 rounded-xl border p-3 transition-all active:scale-[0.98] ${
+                    selectedId === r.id ? "border-primary bg-primary/5" : "border-border bg-card hover:border-primary/30"
+                  }`}
+                >
+                  <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-muted">
+                    <img src={r.image} alt={r.name} className="h-full w-full object-cover" />
+                  </div>
+                  <div className="flex-1 text-left min-w-0">
+                    <p className="font-medium text-sm truncate">{r.name}</p>
+                    <p className="text-xs text-muted-foreground">{r.cuisine} · {r.distance}</p>
+                  </div>
+                  {selectedId === r.id && <ArrowRight size={14} className="text-primary" />}
+                </button>
+              </ScrollReveal>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Submit */}
+      {selectedId && (
+        <ScrollReveal className="px-5 pt-5">
+          <button
+            onClick={handleSubmit}
+            className="w-full rounded-2xl bg-primary py-3 text-sm font-semibold text-primary-foreground shadow-lg active:scale-[0.98] transition-transform"
+          >
+            Submit Deposit Request
+          </button>
+        </ScrollReveal>
+      )}
+    </>
+  );
+}
+
+/* ── Swap Tab ── */
+function SwapTab() {
   const [fromId, setFromId] = useState<string | null>(null);
   const [toId, setToId] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -20,58 +193,51 @@ export default function CardSwapPage() {
     setSubmitted(true);
   };
 
-  const handleReset = () => {
-    setFromId(null);
-    setToId(null);
-    setSubmitted(false);
-  };
+  if (submitted) {
+    return (
+      <ScrollReveal className="px-5 pt-8">
+        <div className="flex flex-col items-center rounded-2xl border border-accent/20 bg-accent/5 p-8 text-center">
+          <CheckCircle2 size={48} className="text-accent" />
+          <h2 className="mt-4 font-display text-lg font-bold">Swap Request Submitted</h2>
+          <p className="mt-2 text-sm text-muted-foreground text-pretty max-w-xs">
+            Your card swap request from <span className="font-semibold text-foreground">{fromRestaurant?.name}</span> has been sent. You'll be notified once both restaurants confirm.
+          </p>
+          <button
+            onClick={() => { setFromId(null); setToId(null); setSubmitted(false); }}
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground active:scale-95 transition-transform"
+          >
+            New Request
+          </button>
+        </div>
+      </ScrollReveal>
+    );
+  }
 
   return (
-    <div className="min-h-screen pb-24">
-      <header className="px-5 pt-12 pb-2">
-        <ScrollReveal>
-          <h1 className="font-display text-2xl font-bold tracking-tight">Swap Card</h1>
-          <p className="mt-1 text-sm text-muted-foreground text-pretty">
-            Request to move your debit card from one restaurant to another.
-          </p>
-        </ScrollReveal>
-      </header>
-
-      {submitted ? (
-        <ScrollReveal className="px-5 pt-8">
-          <div className="flex flex-col items-center rounded-2xl border border-token-active/20 bg-token-active/5 p-8 text-center">
-            <CheckCircle2 size={48} className="text-token-active" />
-            <h2 className="mt-4 font-display text-lg font-bold">Request Submitted</h2>
-            <p className="mt-2 text-sm text-muted-foreground text-pretty max-w-xs">
-              Your card swap request from <span className="font-semibold text-foreground">{fromRestaurant?.name}</span> has been sent.
-              You'll be notified once both restaurants confirm.
+    <>
+      {/* Info */}
+      <ScrollReveal className="px-5 pt-4" delay={100}>
+        <div className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+            <ArrowLeftRight size={20} className="text-primary" />
+          </div>
+          <div>
+            <p className="text-sm font-medium">How card swap works</p>
+            <p className="mt-0.5 text-xs text-muted-foreground leading-relaxed">
+              Select which restaurant currently holds your card and where you want it moved. Both restaurants will need to confirm. Your existing credits remain until used.
             </p>
-            <button
-              onClick={handleReset}
-              className="mt-6 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground active:scale-95 transition-transform"
-            >
-              New Request
-            </button>
+          </div>
+        </div>
+      </ScrollReveal>
+
+      {myCreditedRestaurants.length < 2 ? (
+        <ScrollReveal className="px-5 pt-6" delay={140}>
+          <div className="rounded-xl bg-card border border-border p-6 text-center text-sm text-muted-foreground">
+            You need to have your card deposited at least 2 restaurants to swap. Use the "Deposit Card" tab first.
           </div>
         </ScrollReveal>
       ) : (
         <>
-          {/* Info */}
-          <ScrollReveal className="px-5 pt-4" delay={80}>
-            <div className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
-                <ArrowLeftRight size={20} className="text-primary" />
-              </div>
-              <div>
-                <p className="text-sm font-medium">How it works</p>
-                <p className="mt-0.5 text-xs text-muted-foreground leading-relaxed">
-                  Select which restaurant currently holds your card and where you want it moved. Both restaurants will need to confirm.
-                  Your existing credits remain at the original restaurant until used.
-                </p>
-              </div>
-            </div>
-          </ScrollReveal>
-
           {/* Step 1: From */}
           <section className="px-5 pt-6">
             <ScrollReveal delay={140}>
@@ -150,6 +316,6 @@ export default function CardSwapPage() {
           )}
         </>
       )}
-    </div>
+    </>
   );
 }
