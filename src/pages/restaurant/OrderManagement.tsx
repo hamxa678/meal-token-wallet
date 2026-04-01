@@ -20,6 +20,7 @@ const ordersWithBuddy: RestaurantOrder[] = [
       buddyName: "Luca P.",
       verificationCode: "X7K2M9",
       verified: false,
+      deliveryTip: 2.5,
     },
   },
 ];
