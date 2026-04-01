@@ -100,6 +100,7 @@ export default function RestaurantDetail() {
     setBuddyRequest("idle");
     setSelectedBuddy(null);
     setVerificationCode("");
+    setBuddyTip("");
   };
 
   const handleCheckout = () => {
