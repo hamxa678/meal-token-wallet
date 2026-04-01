@@ -3,7 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { TransactionRow } from "@/components/TransactionRow";
 import { mockRestaurants, mockMenuItems, myCreditedRestaurants, getTransactionsForRestaurant } from "@/data/mock";
-import { ArrowLeft, Plus, Minus, ShoppingBag, Star, Wallet, CreditCard, Users, X, UserPlus } from "lucide-react";
+import { ArrowLeft, Plus, Minus, ShoppingBag, Star, Wallet, CreditCard, Users, X, UserPlus, Truck, Bell, CheckCircle2, XCircle, Copy } from "lucide-react";
 import { toast } from "sonner";
 
 interface SplitFriend {
@@ -19,6 +19,12 @@ const mockFriends: SplitFriend[] = [
   { id: "f5", name: "Marco D." },
 ];
 
+type BuddyRequestStatus = "idle" | "selecting" | "pending" | "accepted" | "rejected";
+
+function generateVerificationCode() {
+  return Math.random().toString(36).substring(2, 8).toUpperCase();
+}
+
 export default function RestaurantDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -29,6 +35,12 @@ export default function RestaurantDetail() {
   const [splitFriends, setSplitFriends] = useState<SplitFriend[]>([]);
   const [showFriendPicker, setShowFriendPicker] = useState(false);
   const [friendSearch, setFriendSearch] = useState("");
+
+  // Buddy delivery state
+  const [buddyRequest, setBuddyRequest] = useState<BuddyRequestStatus>("idle");
+  const [buddySearch, setBuddySearch] = useState("");
+  const [selectedBuddy, setSelectedBuddy] = useState<SplitFriend | null>(null);
+  const [verificationCode, setVerificationCode] = useState("");
 
   if (!restaurant) {
     return (
@@ -44,7 +56,7 @@ export default function RestaurantDetail() {
   }, 0);
 
   const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
-  const splitCount = splitFriends.length + 1; // +1 for the student
+  const splitCount = splitFriends.length + 1;
   const perPersonAmount = cartTotal / splitCount;
 
   const updateCart = (itemId: string, delta: number) => {
@@ -68,23 +80,54 @@ export default function RestaurantDetail() {
     setSplitFriends((prev) => prev.filter((f) => f.id !== friendId));
   };
 
+  const handleSendBuddyRequest = (buddy: SplitFriend) => {
+    setSelectedBuddy(buddy);
+    setBuddyRequest("pending");
+    setBuddySearch("");
+    // Play notification sound simulation
+    toast.info(`Request sent to ${buddy.name}! Waiting for response…`, { icon: <Bell size={16} /> });
+    // Simulate buddy response after 2 seconds
+    setTimeout(() => {
+      setBuddyRequest("accepted");
+      const code = generateVerificationCode();
+      setVerificationCode(code);
+      toast.success(`${buddy.name} accepted your delivery request!`, { icon: <CheckCircle2 size={16} /> });
+    }, 2000);
+  };
+
+  const handleCancelBuddy = () => {
+    setBuddyRequest("idle");
+    setSelectedBuddy(null);
+    setVerificationCode("");
+  };
+
   const handleCheckout = () => {
+    const buddyInfo = buddyRequest === "accepted" && selectedBuddy
+      ? ` 🚶 Buddy delivery by ${selectedBuddy.name} — Verification: ${verificationCode}`
+      : "";
     if (splitFriends.length > 0) {
       const names = splitFriends.map((f) => f.name).join(", ");
       toast.success(
-        `Order placed! €${cartTotal.toFixed(2)} split ${splitCount} ways — you pay €${perPersonAmount.toFixed(2)}. Split with: ${names}`
+        `Order placed! €${cartTotal.toFixed(2)} split ${splitCount} ways — you pay €${perPersonAmount.toFixed(2)}. Split with: ${names}${buddyInfo}`
       );
     } else {
-      toast.success(`Order placed! €${cartTotal.toFixed(2)} deducted from credit.`);
+      toast.success(`Order placed! €${cartTotal.toFixed(2)} deducted from credit.${buddyInfo}`);
     }
     setCart({});
     setSplitFriends([]);
+    setBuddyRequest("idle");
+    setSelectedBuddy(null);
+    setVerificationCode("");
   };
 
   const filteredFriends = mockFriends.filter(
     (f) =>
       !splitFriends.find((sf) => sf.id === f.id) &&
       f.name.toLowerCase().includes(friendSearch.toLowerCase())
+  );
+
+  const buddyFilteredFriends = mockFriends.filter(
+    (f) => f.name.toLowerCase().includes(buddySearch.toLowerCase())
   );
 
   const categories = [...new Set(mockMenuItems.map((m) => m.category))];
@@ -198,7 +241,6 @@ export default function RestaurantDetail() {
                 </button>
               </div>
 
-              {/* Added friends chips */}
               {splitFriends.length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {splitFriends.map((friend) => (
@@ -218,7 +260,6 @@ export default function RestaurantDetail() {
                 </div>
               )}
 
-              {/* Split summary */}
               {splitFriends.length > 0 && cartCount > 0 && (
                 <div className="mt-3 rounded-xl bg-secondary/60 px-3 py-2.5">
                   <div className="flex items-center justify-between text-xs">
@@ -236,7 +277,6 @@ export default function RestaurantDetail() {
                 <p className="mt-2 text-xs text-muted-foreground">Dining with friends? Add them to split the bill equally.</p>
               )}
 
-              {/* Friend picker dropdown */}
               {showFriendPicker && (
                 <div className="mt-3 rounded-xl border border-border bg-background p-2">
                   <input
@@ -268,6 +308,152 @@ export default function RestaurantDetail() {
               )}
             </div>
           </ScrollReveal>
+
+          {/* Buddy Delivery Section — only when cart has items */}
+          {cartCount > 0 && (
+            <ScrollReveal className="px-5 pt-3" delay={120}>
+              <div className="rounded-2xl border border-border bg-card p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Truck size={16} className="text-accent-foreground" />
+                    <span className="text-sm font-semibold">Buddy Delivery</span>
+                  </div>
+                  {buddyRequest === "idle" && (
+                    <button
+                      onClick={() => setBuddyRequest("selecting")}
+                      className="flex items-center gap-1.5 rounded-full bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground active:scale-95 transition-transform"
+                    >
+                      <UserPlus size={13} />
+                      Ask a Buddy
+                    </button>
+                  )}
+                  {(buddyRequest === "accepted" || buddyRequest === "pending") && (
+                    <button
+                      onClick={handleCancelBuddy}
+                      className="flex items-center gap-1.5 rounded-full bg-destructive/10 px-3 py-1.5 text-xs font-medium text-destructive active:scale-95 transition-transform"
+                    >
+                      <X size={13} />
+                      Cancel
+                    </button>
+                  )}
+                </div>
+
+                {buddyRequest === "idle" && (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Can't pick up your order? Ask a buddy nearby to deliver it for you.
+                  </p>
+                )}
+
+                {/* Buddy search */}
+                {buddyRequest === "selecting" && (
+                  <div className="mt-3 rounded-xl border border-border bg-background p-2">
+                    <input
+                      type="text"
+                      value={buddySearch}
+                      onChange={(e) => setBuddySearch(e.target.value)}
+                      placeholder="Search buddy by name or ID…"
+                      className="w-full rounded-lg bg-secondary px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    />
+                    <div className="mt-2 max-h-36 space-y-0.5 overflow-y-auto">
+                      {buddyFilteredFriends.length > 0 ? (
+                        buddyFilteredFriends.map((friend) => (
+                          <button
+                            key={friend.id}
+                            onClick={() => handleSendBuddyRequest(friend)}
+                            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-secondary active:scale-[0.98] transition-all"
+                          >
+                            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-xs font-bold text-accent-foreground">
+                              {friend.name.charAt(0)}
+                            </span>
+                            <div>
+                              <p className="font-medium">{friend.name}</p>
+                              <p className="text-xs text-muted-foreground">Tap to send request</p>
+                            </div>
+                          </button>
+                        ))
+                      ) : (
+                        <p className="py-3 text-center text-xs text-muted-foreground">No buddies found</p>
+                      )}
+                    </div>
+                    <button
+                      onClick={() => setBuddyRequest("idle")}
+                      className="mt-2 w-full rounded-lg bg-secondary py-2 text-xs font-medium text-muted-foreground active:scale-[0.98]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+
+                {/* Pending state */}
+                {buddyRequest === "pending" && selectedBuddy && (
+                  <div className="mt-3 rounded-xl bg-secondary/60 p-3">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
+                        <Bell size={18} className="text-primary animate-pulse" />
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-sm font-medium">Waiting for {selectedBuddy.name}…</p>
+                        <p className="text-xs text-muted-foreground">Request sent with notification 🔔</p>
+                      </div>
+                    </div>
+                    <div className="mt-2 flex gap-2">
+                      <div className="flex-1 h-1.5 rounded-full bg-primary/20 overflow-hidden">
+                        <div className="h-full bg-primary rounded-full animate-pulse" style={{ width: "60%" }} />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Accepted — show verification code */}
+                {buddyRequest === "accepted" && selectedBuddy && (
+                  <div className="mt-3 space-y-3">
+                    <div className="flex items-center gap-3 rounded-xl bg-accent/20 border border-accent/30 p-3">
+                      <CheckCircle2 size={20} className="text-accent-foreground shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold">{selectedBuddy.name} accepted!</p>
+                        <p className="text-xs text-muted-foreground">Your buddy will pick up and deliver your order.</p>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl bg-card border-2 border-dashed border-primary/30 p-4 text-center">
+                      <p className="text-xs text-muted-foreground mb-1">Verification Code</p>
+                      <p className="font-display text-3xl font-bold tracking-[0.2em] text-primary">{verificationCode}</p>
+                      <p className="text-[10px] text-muted-foreground mt-1.5">
+                        Both you, your buddy & the restaurant share this code
+                      </p>
+                      <button
+                        onClick={() => {
+                          navigator.clipboard.writeText(verificationCode);
+                          toast.success("Code copied!");
+                        }}
+                        className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary active:scale-95"
+                      >
+                        <Copy size={12} />
+                        Copy Code
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Rejected */}
+                {buddyRequest === "rejected" && selectedBuddy && (
+                  <div className="mt-3 flex items-center gap-3 rounded-xl bg-destructive/10 border border-destructive/20 p-3">
+                    <XCircle size={20} className="text-destructive shrink-0" />
+                    <div className="flex-1">
+                      <p className="text-sm font-medium text-destructive">{selectedBuddy.name} declined</p>
+                      <p className="text-xs text-muted-foreground">Try asking another buddy.</p>
+                    </div>
+                    <button
+                      onClick={() => { setBuddyRequest("selecting"); setSelectedBuddy(null); }}
+                      className="rounded-full bg-secondary px-3 py-1.5 text-xs font-medium active:scale-95"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                )}
+              </div>
+            </ScrollReveal>
+          )}
 
           {/* Menu categories */}
           {categories.map((cat) => (
@@ -313,7 +499,8 @@ export default function RestaurantDetail() {
         <div className="fixed bottom-20 left-0 right-0 z-40 px-5">
           <button
             onClick={handleCheckout}
-            className="flex w-full items-center justify-between rounded-2xl bg-primary px-5 py-3.5 text-primary-foreground shadow-lg active:scale-[0.98] transition-transform"
+            disabled={buddyRequest === "pending"}
+            className="flex w-full items-center justify-between rounded-2xl bg-primary px-5 py-3.5 text-primary-foreground shadow-lg active:scale-[0.98] transition-transform disabled:opacity-60"
           >
             <div className="flex items-center gap-2">
               <ShoppingBag size={18} />
@@ -321,6 +508,9 @@ export default function RestaurantDetail() {
                 {cartCount} item{cartCount > 1 ? "s" : ""}
                 {splitFriends.length > 0 && (
                   <span className="ml-1 text-primary-foreground/70">· {splitCount} people</span>
+                )}
+                {buddyRequest === "accepted" && selectedBuddy && (
+                  <span className="ml-1 text-primary-foreground/70">· 🚶 {selectedBuddy.name}</span>
                 )}
               </span>
             </div>
@@ -330,6 +520,9 @@ export default function RestaurantDetail() {
               </span>
               {splitFriends.length > 0 && (
                 <span className="block text-[10px] text-primary-foreground/60">each · total €{cartTotal.toFixed(2)}</span>
+              )}
+              {buddyRequest === "pending" && (
+                <span className="block text-[10px] text-primary-foreground/60">Waiting for buddy…</span>
               )}
             </div>
           </button>

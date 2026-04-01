@@ -28,6 +28,11 @@ export interface RestaurantOrder {
   status: "new" | "preparing" | "ready" | "completed";
   time: string;
   paymentMethod: "credit" | "token";
+  buddyDelivery?: {
+    buddyName: string;
+    verificationCode: string;
+    verified: boolean;
+  };
 }
 
 export interface TokenRedemption {
