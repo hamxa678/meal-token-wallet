@@ -34,9 +34,13 @@ export default function OrderManagement() {
     const order = orders.find((o) => o.id === id);
     if (!order) return;
 
-    // If buddy delivery and status is "ready", must verify code first
+    // If buddy delivery and status is "ready", must manually confirm handover
     if (order.buddyDelivery && order.status === "ready" && !order.buddyDelivery.verified) {
-      toast.error("Please verify the buddy's code before completing this order.");
+      // Mark as verified (restaurant confirmed code match visually)
+      setOrders(orders.map((o) =>
+        o.id === id ? { ...o, buddyDelivery: { ...o.buddyDelivery!, verified: true } } : o
+      ));
+      toast.success(`Buddy "${order.buddyDelivery.buddyName}" verified — handing over order.`);
       return;
     }
 
