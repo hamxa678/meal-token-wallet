@@ -123,33 +123,21 @@ export default function OrderManagement() {
                     <p className="text-xs text-muted-foreground">
                       Pickup by: <span className="font-medium text-foreground">{order.buddyDelivery.buddyName}</span>
                     </p>
+                    {order.buddyDelivery.deliveryTip && order.buddyDelivery.deliveryTip > 0 && (
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Delivery tip: <span className="font-medium text-primary">€{order.buddyDelivery.deliveryTip.toFixed(2)}</span>
+                      </p>
+                    )}
 
-                    {/* Verification section — show when ready and not yet verified */}
-                    {(order.status === "ready" || order.status === "preparing") && !order.buddyDelivery.verified && (
-                      <div className="mt-2">
-                        <p className="text-[10px] text-muted-foreground mb-1.5">
-                          Enter the buddy's verification code before handing over:
-                        </p>
-                        <div className="flex gap-2">
-                          <input
-                            type="text"
-                            maxLength={6}
-                            value={verifyInput[order.id] || ""}
-                            onChange={(e) => setVerifyInput({ ...verifyInput, [order.id]: e.target.value.toUpperCase() })}
-                            placeholder="Enter code"
-                            className="flex-1 rounded-lg bg-background border border-border px-3 py-1.5 text-sm font-mono tracking-widest uppercase text-center placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
-                          />
-                          <button
-                            onClick={() => handleVerifyBuddy(order.id)}
-                            className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground active:scale-95 transition-transform"
-                          >
-                            Verify
-                          </button>
-                        </div>
+                    {/* Show verification code for restaurant to compare visually */}
+                    {!order.buddyDelivery.verified && (
+                      <div className="mt-2 rounded-lg bg-background border-2 border-dashed border-primary/30 p-3 text-center">
+                        <p className="text-[10px] text-muted-foreground mb-1">Verification Code — compare with buddy's code</p>
+                        <p className="font-mono text-xl font-bold tracking-[0.2em] text-primary">{order.buddyDelivery.verificationCode}</p>
                       </div>
                     )}
 
-                    {/* Show code for completed + verified */}
+                    {/* Show code after verified */}
                     {order.buddyDelivery.verified && (
                       <p className="text-xs text-muted-foreground mt-1">
                         Code: <span className="font-mono font-medium text-foreground">{order.buddyDelivery.verificationCode}</span>

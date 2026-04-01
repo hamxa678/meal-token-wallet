@@ -438,6 +438,31 @@ export default function RestaurantDetail() {
                         Copy Code
                       </button>
                     </div>
+
+                    {/* Delivery Tip */}
+                    <div className="rounded-xl border border-border bg-secondary/40 p-3">
+                      <p className="text-xs font-semibold mb-1">Delivery Tip for {selectedBuddy.name}</p>
+                      <p className="text-[10px] text-muted-foreground mb-2">
+                        This amount will be credited to your buddy at {restaurant.name}
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-muted-foreground">€</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.5"
+                          value={buddyTip}
+                          onChange={(e) => setBuddyTip(e.target.value)}
+                          placeholder="0.00"
+                          className="flex-1 rounded-lg bg-background border border-border px-3 py-2 text-sm font-medium tabular-nums placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+                        />
+                      </div>
+                      {parseFloat(buddyTip) > 0 && (
+                        <p className="mt-1.5 text-xs text-primary font-medium">
+                          +€{parseFloat(buddyTip).toFixed(2)} will be added to your total
+                        </p>
+                      )}
+                    </div>
                   </div>
                 )}
 
