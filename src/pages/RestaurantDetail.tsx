@@ -41,6 +41,7 @@ export default function RestaurantDetail() {
   const [buddySearch, setBuddySearch] = useState("");
   const [selectedBuddy, setSelectedBuddy] = useState<SplitFriend | null>(null);
   const [verificationCode, setVerificationCode] = useState("");
+  const [buddyTip, setBuddyTip] = useState<string>("");
 
   if (!restaurant) {
     return (
