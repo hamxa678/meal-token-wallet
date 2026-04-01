@@ -162,14 +162,11 @@ export default function OrderManagement() {
                 {order.status !== "completed" && (
                   <button
                     onClick={() => advanceStatus(order.id)}
-                    className={`mt-3 w-full rounded-xl py-2.5 text-xs font-semibold active:scale-[0.97] transition-transform ${
-                      order.buddyDelivery && order.status === "ready" && !order.buddyDelivery.verified
-                        ? "bg-secondary text-muted-foreground"
-                        : "bg-accent text-accent-foreground"
-                    }`}
+                    className="mt-3 w-full rounded-xl py-2.5 text-xs font-semibold active:scale-[0.97] transition-transform bg-accent text-accent-foreground"
                   >
-                    {nextLabel[order.status]}
-                    {order.buddyDelivery && order.status === "ready" && !order.buddyDelivery.verified && " (verify buddy first)"}
+                    {order.buddyDelivery && order.status === "ready" && !order.buddyDelivery.verified
+                      ? "Confirm Code Match & Complete"
+                      : nextLabel[order.status]}
                   </button>
                 )}
               </div>
