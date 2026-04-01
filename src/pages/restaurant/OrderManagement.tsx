@@ -56,23 +56,6 @@ export default function OrderManagement() {
     }));
   };
 
-  const handleVerifyBuddy = (orderId: string) => {
-    const order = orders.find((o) => o.id === orderId);
-    if (!order?.buddyDelivery) return;
-
-    const inputCode = (verifyInput[orderId] || "").trim().toUpperCase();
-    if (inputCode === order.buddyDelivery.verificationCode) {
-      setOrders(orders.map((o) =>
-        o.id === orderId
-          ? { ...o, buddyDelivery: { ...o.buddyDelivery!, verified: true } }
-          : o
-      ));
-      toast.success(`Buddy "${order.buddyDelivery.buddyName}" verified! ✅`);
-    } else {
-      toast.error("Invalid verification code. Please try again.");
-    }
-  };
-
   const statusConfig: Record<string, { icon: typeof Clock; color: string; bg: string; label: string }> = {
     new: { icon: Clock, color: "text-primary", bg: "bg-primary/10", label: "New" },
     preparing: { icon: ChefHat, color: "text-[hsl(var(--token-pending))]", bg: "bg-[hsl(var(--token-pending))]/10", label: "Preparing" },
