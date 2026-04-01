@@ -32,6 +32,7 @@ export interface RestaurantOrder {
     buddyName: string;
     verificationCode: string;
     verified: boolean;
+    deliveryTip?: number;
   };
 }
 

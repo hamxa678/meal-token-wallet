@@ -41,6 +41,7 @@ export default function RestaurantDetail() {
   const [buddySearch, setBuddySearch] = useState("");
   const [selectedBuddy, setSelectedBuddy] = useState<SplitFriend | null>(null);
   const [verificationCode, setVerificationCode] = useState("");
+  const [buddyTip, setBuddyTip] = useState<string>("");
 
   if (!restaurant) {
     return (
@@ -99,25 +100,30 @@ export default function RestaurantDetail() {
     setBuddyRequest("idle");
     setSelectedBuddy(null);
     setVerificationCode("");
+    setBuddyTip("");
   };
 
   const handleCheckout = () => {
+    const tipAmount = parseFloat(buddyTip) || 0;
     const buddyInfo = buddyRequest === "accepted" && selectedBuddy
-      ? ` 🚶 Buddy delivery by ${selectedBuddy.name} — Verification: ${verificationCode}`
+      ? ` 🚶 Buddy delivery by ${selectedBuddy.name} — Code: ${verificationCode}${tipAmount > 0 ? ` — Tip: €${tipAmount.toFixed(2)} (credited to ${selectedBuddy.name} at ${restaurant.name})` : ""}`
       : "";
+    const totalWithTip = cartTotal + tipAmount;
     if (splitFriends.length > 0) {
       const names = splitFriends.map((f) => f.name).join(", ");
+      const perPerson = totalWithTip / splitCount;
       toast.success(
-        `Order placed! €${cartTotal.toFixed(2)} split ${splitCount} ways — you pay €${perPersonAmount.toFixed(2)}. Split with: ${names}${buddyInfo}`
+        `Order placed! €${totalWithTip.toFixed(2)} split ${splitCount} ways — you pay €${perPerson.toFixed(2)}. Split with: ${names}${buddyInfo}`
       );
     } else {
-      toast.success(`Order placed! €${cartTotal.toFixed(2)} deducted from credit.${buddyInfo}`);
+      toast.success(`Order placed! €${totalWithTip.toFixed(2)} deducted from credit.${buddyInfo}`);
     }
     setCart({});
     setSplitFriends([]);
     setBuddyRequest("idle");
     setSelectedBuddy(null);
     setVerificationCode("");
+    setBuddyTip("");
   };
 
   const filteredFriends = mockFriends.filter(
@@ -431,6 +437,31 @@ export default function RestaurantDetail() {
                         <Copy size={12} />
                         Copy Code
                       </button>
+                    </div>
+
+                    {/* Delivery Tip */}
+                    <div className="rounded-xl border border-border bg-secondary/40 p-3">
+                      <p className="text-xs font-semibold mb-1">Delivery Tip for {selectedBuddy.name}</p>
+                      <p className="text-[10px] text-muted-foreground mb-2">
+                        This amount will be credited to your buddy at {restaurant.name}
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-muted-foreground">€</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.5"
+                          value={buddyTip}
+                          onChange={(e) => setBuddyTip(e.target.value)}
+                          placeholder="0.00"
+                          className="flex-1 rounded-lg bg-background border border-border px-3 py-2 text-sm font-medium tabular-nums placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
+                        />
+                      </div>
+                      {parseFloat(buddyTip) > 0 && (
+                        <p className="mt-1.5 text-xs text-primary font-medium">
+                          +€{parseFloat(buddyTip).toFixed(2)} will be added to your total
+                        </p>
+                      )}
                     </div>
                   </div>
                 )}
