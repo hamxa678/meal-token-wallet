@@ -27,7 +27,6 @@ const ordersWithBuddy: RestaurantOrder[] = [
 export default function OrderManagement() {
   const [orders, setOrders] = useState<RestaurantOrder[]>(ordersWithBuddy);
   const [filter, setFilter] = useState<"all" | "new" | "preparing" | "ready" | "completed">("all");
-  const [verifyInput, setVerifyInput] = useState<Record<string, string>>({});
 
   const filtered = filter === "all" ? orders : orders.filter((o) => o.status === filter);
 
