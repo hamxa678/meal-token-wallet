@@ -104,22 +104,26 @@ export default function RestaurantDetail() {
   };
 
   const handleCheckout = () => {
+    const tipAmount = parseFloat(buddyTip) || 0;
     const buddyInfo = buddyRequest === "accepted" && selectedBuddy
-      ? ` 🚶 Buddy delivery by ${selectedBuddy.name} — Verification: ${verificationCode}`
+      ? ` 🚶 Buddy delivery by ${selectedBuddy.name} — Code: ${verificationCode}${tipAmount > 0 ? ` — Tip: €${tipAmount.toFixed(2)} (credited to ${selectedBuddy.name} at ${restaurant.name})` : ""}`
       : "";
+    const totalWithTip = cartTotal + tipAmount;
     if (splitFriends.length > 0) {
       const names = splitFriends.map((f) => f.name).join(", ");
+      const perPerson = totalWithTip / splitCount;
       toast.success(
-        `Order placed! €${cartTotal.toFixed(2)} split ${splitCount} ways — you pay €${perPersonAmount.toFixed(2)}. Split with: ${names}${buddyInfo}`
+        `Order placed! €${totalWithTip.toFixed(2)} split ${splitCount} ways — you pay €${perPerson.toFixed(2)}. Split with: ${names}${buddyInfo}`
       );
     } else {
-      toast.success(`Order placed! €${cartTotal.toFixed(2)} deducted from credit.${buddyInfo}`);
+      toast.success(`Order placed! €${totalWithTip.toFixed(2)} deducted from credit.${buddyInfo}`);
     }
     setCart({});
     setSplitFriends([]);
     setBuddyRequest("idle");
     setSelectedBuddy(null);
     setVerificationCode("");
+    setBuddyTip("");
   };
 
   const filteredFriends = mockFriends.filter(
