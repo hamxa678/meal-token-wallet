@@ -3,6 +3,9 @@ import { useNavigate, Link } from "react-router-dom";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { Eye, EyeOff, GraduationCap, Store } from "lucide-react";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { loadAccount } from "@/hooks/useAuth";
+import { errorMessage } from "@/lib/platform";
 
 type Role = "student" | "restaurant";
 
@@ -13,24 +16,26 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const [busy, setBusy] = useState(false);
+
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (role === "student") {
-      const stored = localStorage.getItem("stu_user");
-      if (!stored) { toast.error("No student account found. Please sign up first."); return; }
-      const user = JSON.parse(stored);
-      if (user.email !== email) { toast.error("Invalid email or password"); return; }
-      localStorage.setItem("stu_logged_in", "true");
-      toast.success(`Welcome back, ${user.name.split(" ")[0]}!`);
-      navigate("/");
-    } else {
-      const stored = localStorage.getItem("rest_user");
-      if (!stored) { toast.error("No restaurant account found. Please sign up first."); return; }
-      const user = JSON.parse(stored);
-      if (user.email !== email) { toast.error("Invalid email or password"); return; }
-      localStorage.setItem("rest_logged_in", "true");
-      toast.success(`Welcome back, ${user.name}!`);
-      navigate("/r/dashboard");
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      const account = await loadAccount(data.user.id);
+      if (!account.roles.includes(role)) {
+        await supabase.auth.signOut();
+        toast.error(`This is not a ${role} account`);
+        return;
+      }
+      toast.success(`Welcome back, ${role === "student" ? account.student?.first_name : account.restaurant?.name}!`);
+      navigate(role === "student" ? "/" : "/r/dashboard");
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -83,9 +88,10 @@ export default function Login() {
         <ScrollReveal delay={200}>
           <button
             type="submit"
+            disabled={busy}
             className={`w-full rounded-2xl py-3 text-sm font-semibold text-primary-foreground shadow-lg active:scale-[0.98] transition-transform ${role === "student" ? "bg-primary" : "bg-accent"}`}
           >
-            Log In
+            {busy ? "Logging in…" : "Log In"}
           </button>
           <p className="mt-4 text-center text-sm text-muted-foreground">
             Don't have an account?{" "}

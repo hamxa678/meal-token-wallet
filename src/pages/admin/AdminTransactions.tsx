@@ -2,14 +2,16 @@ import { useState } from "react";
 import { Search, ArrowLeftRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { mockAdminTransactions } from "@/data/adminMock";
+import { useAdminTransactions } from "@/hooks/useAdminData";
 
 export default function AdminTransactions() {
   const [search, setSearch] = useState("");
-  const [typeFilter, setTypeFilter] = useState<"all" | "order" | "token_redemption" | "gift" | "credit_topup">("all");
+  const [typeFilter, setTypeFilter] = useState<"all" | "order" | "token_redemption" | "gift">("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "completed" | "failed" | "pending">("all");
 
-  const filtered = mockAdminTransactions
+  const { data: transactions = [] } = useAdminTransactions();
+
+  const filtered = transactions
     .filter((t) => typeFilter === "all" || t.type === typeFilter)
     .filter((t) => statusFilter === "all" || t.status === statusFilter)
     .filter((t) =>
@@ -23,7 +25,6 @@ export default function AdminTransactions() {
     order: "Order",
     token_redemption: "Token Redemption",
     gift: "Gift",
-    credit_topup: "Credit Top-up",
   };
 
   const statusColors: Record<string, string> = {
@@ -36,7 +37,6 @@ export default function AdminTransactions() {
     order: "bg-blue-500/10 text-blue-600",
     token_redemption: "bg-accent/10 text-accent",
     gift: "bg-purple-500/10 text-purple-600",
-    credit_topup: "bg-primary/10 text-primary",
   };
 
   return (
@@ -77,7 +77,7 @@ export default function AdminTransactions() {
       </div>
       <div className="flex flex-wrap gap-2">
         <div className="flex rounded-xl bg-secondary p-1 gap-1">
-          {(["all", "order", "token_redemption", "gift", "credit_topup"] as const).map((f) => (
+          {(["all", "order", "token_redemption", "gift"] as const).map((f) => (
             <button key={f} onClick={() => setTypeFilter(f)} className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${typeFilter === f ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>
               {f === "all" ? "All Types" : typeLabels[f]}
             </button>

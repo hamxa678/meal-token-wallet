@@ -3,15 +3,50 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { mockPlatformSettings } from "@/data/adminMock";
-import type { PlatformSettings } from "@/data/adminMock";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useSettings } from "@/hooks/useData";
+import { errorMessage, must } from "@/lib/platform";
+
+interface PlatformSettings {
+  lunchTokenPrice: number;
+  dinnerTokenPrice: number;
+  platformFeePercent: number;
+  announcement: string;
+}
 
 export default function AdminSettings() {
-  const [settings, setSettings] = useState<PlatformSettings>(mockPlatformSettings);
+  const { data } = useSettings();
+  if (!data) return <p className="p-6 text-sm text-muted-foreground">Loading…</p>;
+  return (
+    <SettingsForm
+      initial={{
+        lunchTokenPrice: Number(data.lunch_token_price),
+        dinnerTokenPrice: Number(data.dinner_token_price),
+        platformFeePercent: Number(data.platform_fee_percent),
+        announcement: data.announcement,
+      }}
+    />
+  );
+}
 
-  const handleSave = () => {
-    toast.success("Platform settings updated");
-  };
+function SettingsForm({ initial }: { initial: PlatformSettings }) {
+  const queryClient = useQueryClient();
+  const [settings, setSettings] = useState<PlatformSettings>(initial);
+
+  const save = useMutation({
+    mutationFn: () =>
+      must(supabase.from("platform_settings").update({
+        lunch_token_price: settings.lunchTokenPrice,
+        dinner_token_price: settings.dinnerTokenPrice,
+        platform_fee_percent: settings.platformFeePercent,
+        announcement: settings.announcement.trim(),
+      }).eq("id", true)),
+    onSuccess: () => toast.success("Platform settings updated"),
+    onError: (e) => toast.error(errorMessage(e)),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["settings"] }),
+  });
+  const handleSave = () => save.mutate();
 
   return (
     <div className="p-6 space-y-6">
@@ -90,7 +125,7 @@ export default function AdminSettings() {
         </CardContent>
       </Card>
 
-      <Button onClick={handleSave} className="rounded-xl px-8">
+      <Button onClick={handleSave} disabled={save.isPending} className="rounded-xl px-8">
         Save All Settings
       </Button>
     </div>

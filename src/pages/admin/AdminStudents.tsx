@@ -5,11 +5,14 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { mockAdminStudents } from "@/data/adminMock";
-import type { AdminStudent } from "@/data/adminMock";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAdminStudents, type AdminStudent } from "@/hooks/useAdminData";
+import { errorMessage, initials, must } from "@/lib/platform";
 
 export default function AdminStudents() {
-  const [students, setStudents] = useState<AdminStudent[]>(mockAdminStudents);
+  const queryClient = useQueryClient();
+  const { data: students = [] } = useAdminStudents();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "active" | "suspended">("all");
   const [editingStudent, setEditingStudent] = useState<AdminStudent | null>(null);
@@ -23,20 +26,33 @@ export default function AdminStudents() {
       s.studentId.toLowerCase().includes(search.toLowerCase())
     );
 
+  const action = useMutation({
+    mutationFn: async (run: () => Promise<void>) => run(),
+    onError: (e) => toast.error(errorMessage(e)),
+    onSettled: () => queryClient.invalidateQueries(),
+  });
+
   const toggleStatus = (id: string) => {
-    setStudents(students.map((s) => {
-      if (s.id !== id) return s;
-      const newStatus = s.status === "active" ? "suspended" : "active";
-      toast.success(`${s.name} ${newStatus === "active" ? "activated" : "suspended"}`);
-      return { ...s, status: newStatus };
-    }));
+    const s = students.find((x) => x.id === id);
+    if (!s) return;
+    const status = s.status === "active" ? "suspended" : "active";
+    action.mutate(async () => {
+      await must(supabase.from("students").update({ status }).eq("id", id));
+      toast.success(`${s.name} ${status === "active" ? "activated" : "suspended"}`);
+    });
   };
 
   const saveEdit = () => {
-    if (!editingStudent) return;
-    setStudents(students.map((s) => s.id === editingStudent.id ? editingStudent : s));
-    toast.success("Student updated");
-    setEditingStudent(null);
+    const s = editingStudent;
+    if (!s) return;
+    const [first, ...rest] = s.name.trim().split(/\s+/);
+    action.mutate(async () => {
+      await must(supabase.from("students").update({
+        full_name: s.name.trim(), first_name: first, last_name: rest.join(" "), email: s.email, university: s.university, course: s.course,
+      }).eq("id", s.id));
+      toast.success("Student updated");
+      setEditingStudent(null);
+    });
   };
 
   return (
@@ -67,7 +83,7 @@ export default function AdminStudents() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center text-sm font-semibold">
-                    {s.name.split(" ").map((n) => n[0]).join("")}
+                    {initials(s.name)}
                   </div>
                   <div>
                     <p className="text-sm font-semibold">{s.name}</p>

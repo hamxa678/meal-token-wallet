@@ -1,7 +1,8 @@
 import { useState, useCallback } from "react";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { Search } from "lucide-react";
-import { mockStudentReports } from "@/data/restaurantMock";
+import { useRestaurantStudents } from "@/hooks/useData";
+import { initials } from "@/lib/platform";
 import { useCameraScanner, CameraScannerDialog, CameraButton } from "@/components/CameraScanner";
 
 export default function StudentReports() {
@@ -13,7 +14,9 @@ export default function StudentReports() {
 
   const scanner = useCameraScanner({ onScan: handleScan });
 
-  const filtered = mockStudentReports.filter(
+  const { data: students = [] } = useRestaurantStudents();
+
+  const filtered = students.filter(
     (r) =>
       r.studentName.toLowerCase().includes(search.toLowerCase()) ||
       r.studentId.toLowerCase().includes(search.toLowerCase())
@@ -74,11 +77,11 @@ export default function StudentReports() {
           </p>
           <div className="space-y-2">
             {filtered.map((report) => (
-              <div key={report.studentId} className="rounded-xl bg-card border border-border p-4">
+              <div key={report.id} className="rounded-xl bg-card border border-border p-4">
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-3">
                     <div className="h-9 w-9 rounded-full bg-secondary flex items-center justify-center text-xs font-semibold">
-                      {report.studentName.split(" ").map(n => n[0]).join("")}
+                      {initials(report.studentName)}
                     </div>
                     <div>
                       <p className="text-sm font-medium">{report.studentName}</p>

@@ -4,6 +4,10 @@ import { ArrowLeft, CheckCircle2, Crown, Zap, Shield, Tag } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { errorMessage, formatDay, must } from "@/lib/platform";
 
 const plans = [
   {
@@ -34,32 +38,45 @@ export default function SubscriptionPage() {
   const navigate = useNavigate();
   const [selectedPlan, setSelectedPlan] = useState("professional");
   const [couponCode, setCouponCode] = useState("");
-  const [couponApplied, setCouponApplied] = useState(false);
+  // Discount percent of the applied coupon, 0 when none.
+  const [discount, setDiscount] = useState(0);
   const [couponError, setCouponError] = useState("");
 
+  const queryClient = useQueryClient();
+  const { restaurant } = useAuth();
+  const details = restaurant?.details;
+
   const activePlan = plans.find((p) => p.id === selectedPlan)!;
-  const discount = couponApplied ? 100 : 0;
-  const finalPrice = couponApplied ? 0 : activePlan.price;
+  const couponApplied = discount > 0;
+  const finalPrice = Math.round(activePlan.price * (100 - discount)) / 100;
+  const coupon = couponCode.trim().toUpperCase();
 
-  const applyCoupon = () => {
-    if (couponCode.trim().toUpperCase() === "NEWUSER") {
-      setCouponApplied(true);
+  const check = useMutation({
+    mutationFn: () => must(supabase.rpc("check_coupon", { p_code: coupon })),
+    onSuccess: (percent) => {
+      setDiscount(percent as number);
       setCouponError("");
-      toast.success("🎉 Coupon applied! First month is free.");
-    } else {
-      setCouponApplied(false);
-      setCouponError("Invalid coupon code");
-    }
-  };
+      toast.success(percent === 100 ? "🎉 Coupon applied! First month is free." : `Coupon applied: ${percent}% off`);
+    },
+    onError: (e) => { setDiscount(0); setCouponError(errorMessage(e)); },
+  });
+  const applyCoupon = () => check.mutate();
 
-  const handleSubscribe = () => {
-    toast.success(
-      couponApplied
-        ? `Subscribed to ${activePlan.name} — first month free!`
-        : `Subscribed to ${activePlan.name} — €${activePlan.price}/month`
-    );
-    navigate("/r/dashboard");
-  };
+  const subscribe = useMutation({
+    mutationFn: async () =>
+      (await must(supabase.rpc("subscribe", { p_plan: selectedPlan, p_coupon: couponApplied ? coupon : undefined }))) as { status: string },
+    onSuccess: (result) => {
+      toast.success(
+        result.status === "trial"
+          ? `${activePlan.name} plan active — you're in your free month!`
+          : `${activePlan.name} plan selected. Payment is still due.`,
+      );
+      queryClient.invalidateQueries();
+      navigate("/r/dashboard");
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const handleSubscribe = () => subscribe.mutate();
 
   return (
     <div className="min-h-screen pb-24">
@@ -75,6 +92,16 @@ export default function SubscriptionPage() {
         </div>
       </ScrollReveal>
 
+      {details && details.subscription_status !== "none" && (
+        <p className="mx-5 mt-3 rounded-2xl border border-accent/30 bg-accent/5 p-3 text-xs">
+          {details.subscription_status === "trial" && details.trial_ends_at
+            ? `Current: ${details.plan} plan, free until ${formatDay(details.trial_ends_at)}.`
+            : details.subscription_status === "active"
+              ? `Current: ${details.plan} plan.`
+              : `Current: ${details.plan} plan, waiting for payment.`}
+        </p>
+      )}
+
       {/* Plans */}
       <div className="px-5 mt-4 space-y-3">
         {plans.map((plan, i) => {
@@ -83,7 +110,7 @@ export default function SubscriptionPage() {
           return (
             <ScrollReveal key={plan.id} delay={60 + i * 40}>
               <button
-                onClick={() => { setSelectedPlan(plan.id); setCouponApplied(false); setCouponError(""); }}
+                onClick={() => { setSelectedPlan(plan.id); setDiscount(0); setCouponError(""); }}
                 className={`w-full rounded-2xl border-2 p-4 text-left transition-all active:scale-[0.98] ${
                   isSelected
                     ? "border-accent bg-accent/5 shadow-md"
@@ -133,7 +160,7 @@ export default function SubscriptionPage() {
               <Input
                 placeholder="Enter coupon code"
                 value={couponCode}
-                onChange={(e) => { setCouponCode(e.target.value); setCouponError(""); setCouponApplied(false); }}
+                onChange={(e) => { setCouponCode(e.target.value); setCouponError(""); setDiscount(0); }}
                 className="flex-1 rounded-xl"
               />
               <button
@@ -147,7 +174,7 @@ export default function SubscriptionPage() {
             {couponApplied && (
               <div className="mt-2 flex items-center gap-1.5 text-accent">
                 <CheckCircle2 size={14} />
-                <span className="text-xs font-medium">NEWUSER applied — first month free!</span>
+                <span className="text-xs font-medium">{coupon} applied — {discount === 100 ? "first month free!" : `${discount}% off`}</span>
               </div>
             )}
             {couponError && (
@@ -167,8 +194,8 @@ export default function SubscriptionPage() {
             </div>
             {couponApplied && (
               <div className="flex items-center justify-between mb-1">
-                <span className="text-sm text-accent">NEWUSER discount</span>
-                <span className="text-sm font-medium text-accent">-€{activePlan.price}</span>
+                <span className="text-sm text-accent">{coupon} discount</span>
+                <span className="text-sm font-medium text-accent">-€{activePlan.price - finalPrice}</span>
               </div>
             )}
             <div className="border-t border-border mt-2 pt-2 flex items-center justify-between">
@@ -182,10 +209,12 @@ export default function SubscriptionPage() {
 
           <button
             onClick={handleSubscribe}
+            disabled={subscribe.isPending}
             className="w-full mt-4 rounded-2xl bg-accent py-3.5 text-sm font-bold text-accent-foreground active:scale-[0.97] transition-transform shadow-lg"
           >
-            {couponApplied ? "Start Free Trial" : `Subscribe — €${activePlan.price}/mo`}
+            {discount === 100 ? "Start Free Trial" : `Choose plan — €${activePlan.price}/mo`}
           </button>
+          {discount < 100 && <p className="mt-2 text-center text-[10px] text-muted-foreground">Card payments aren't connected yet, so nothing is charged now.</p>}
         </div>
       </ScrollReveal>
     </div>

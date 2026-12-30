@@ -5,11 +5,14 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { mockAdminRestaurants } from "@/data/adminMock";
-import type { AdminRestaurant } from "@/data/adminMock";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAdminRestaurants, type AdminRestaurant } from "@/hooks/useAdminData";
+import { errorMessage, must } from "@/lib/platform";
 
 export default function AdminRestaurants() {
-  const [restaurants, setRestaurants] = useState<AdminRestaurant[]>(mockAdminRestaurants);
+  const queryClient = useQueryClient();
+  const { data: restaurants = [] } = useAdminRestaurants();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "active" | "suspended" | "pending">("all");
   const [editingRestaurant, setEditingRestaurant] = useState<AdminRestaurant | null>(null);
@@ -22,20 +25,33 @@ export default function AdminRestaurants() {
       r.email.toLowerCase().includes(search.toLowerCase())
     );
 
+  const action = useMutation({
+    mutationFn: async (run: () => Promise<void>) => run(),
+    onError: (e) => toast.error(errorMessage(e)),
+    onSettled: () => queryClient.invalidateQueries(),
+  });
+
   const toggleStatus = (id: string) => {
-    setRestaurants(restaurants.map((r) => {
-      if (r.id !== id) return r;
-      const newStatus = r.status === "active" ? "suspended" : r.status === "suspended" ? "active" : "active";
-      toast.success(`${r.name} ${newStatus === "active" ? "activated" : "suspended"}`);
-      return { ...r, status: newStatus };
-    }));
+    const r = restaurants.find((x) => x.id === id);
+    if (!r) return;
+    const status = r.status === "active" ? "suspended" : "active";
+    action.mutate(async () => {
+      await must(supabase.from("restaurants").update({ status }).eq("id", id));
+      toast.success(`${r.name} ${status === "active" ? "activated" : "suspended"}`);
+    });
   };
 
   const saveEdit = () => {
-    if (!editingRestaurant) return;
-    setRestaurants(restaurants.map((r) => r.id === editingRestaurant.id ? editingRestaurant : r));
-    toast.success("Restaurant updated");
-    setEditingRestaurant(null);
+    const r = editingRestaurant;
+    if (!r) return;
+    action.mutate(async () => {
+      await must(supabase.from("restaurants").update({ name: r.name, address: r.address, city: r.city, cuisine: r.cuisine }).eq("id", r.id));
+      await must(supabase.from("restaurant_details").update({
+        email: r.email, vat_number: r.vatNumber, plan: r.plan || null, subscription_status: r.subscriptionStatus,
+      }).eq("restaurant_id", r.id));
+      toast.success("Restaurant updated");
+      setEditingRestaurant(null);
+    });
   };
 
   const statusColors: Record<string, string> = {
@@ -79,7 +95,7 @@ export default function AdminRestaurants() {
                   <div>
                     <p className="text-sm font-semibold">{r.name}</p>
                     <p className="text-xs text-muted-foreground">{r.email}</p>
-                    <p className="text-xs text-muted-foreground">{r.cuisine} · {r.address}</p>
+                    <p className="text-xs text-muted-foreground">{r.cuisine} · {r.address}, {r.city}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -101,7 +117,7 @@ export default function AdminRestaurants() {
                   <p className="text-[10px] text-muted-foreground">Revenue</p>
                 </div>
                 <div className="text-center">
-                  <p className="text-xs font-semibold capitalize">{r.subscriptionPlan.replace("_", " ")}</p>
+                  <p className="text-xs font-semibold capitalize">{r.plan || "none"}{r.subscriptionStatus !== "none" && ` · ${r.subscriptionStatus.replace("_", " ")}`}</p>
                   <p className="text-[10px] text-muted-foreground">Plan</p>
                 </div>
               </div>
@@ -122,11 +138,11 @@ export default function AdminRestaurants() {
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div><p className="text-xs text-muted-foreground">Name</p><p className="font-medium">{viewingRestaurant.name}</p></div>
                 <div><p className="text-xs text-muted-foreground">Email</p><p className="font-medium">{viewingRestaurant.email}</p></div>
-                <div><p className="text-xs text-muted-foreground">Address</p><p className="font-medium">{viewingRestaurant.address}</p></div>
+                <div><p className="text-xs text-muted-foreground">Address</p><p className="font-medium">{viewingRestaurant.address}, {viewingRestaurant.city}</p></div>
                 <div><p className="text-xs text-muted-foreground">Cuisine</p><p className="font-medium">{viewingRestaurant.cuisine}</p></div>
                 <div><p className="text-xs text-muted-foreground">VAT</p><p className="font-medium">{viewingRestaurant.vatNumber}</p></div>
                 <div><p className="text-xs text-muted-foreground">Status</p><p className="font-medium capitalize">{viewingRestaurant.status}</p></div>
-                <div><p className="text-xs text-muted-foreground">Plan</p><p className="font-medium capitalize">{viewingRestaurant.subscriptionPlan.replace("_", " ")}</p></div>
+                <div><p className="text-xs text-muted-foreground">Plan</p><p className="font-medium capitalize">{viewingRestaurant.plan || "none"} · {viewingRestaurant.subscriptionStatus.replace("_", " ")}</p></div>
                 <div><p className="text-xs text-muted-foreground">Joined</p><p className="font-medium">{viewingRestaurant.joinedDate}</p></div>
                 <div><p className="text-xs text-muted-foreground">Students</p><p className="font-medium">{viewingRestaurant.totalStudents}</p></div>
                 <div><p className="text-xs text-muted-foreground">Revenue</p><p className="font-medium">€{viewingRestaurant.totalRevenue.toLocaleString()}</p></div>
@@ -165,16 +181,36 @@ export default function AdminRestaurants() {
                 </div>
               </div>
               <div>
-                <label className="text-xs text-muted-foreground mb-1 block">Subscription Plan</label>
-                <select
-                  value={editingRestaurant.subscriptionPlan}
-                  onChange={(e) => setEditingRestaurant({ ...editingRestaurant, subscriptionPlan: e.target.value as AdminRestaurant["subscriptionPlan"] })}
-                  className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
-                >
-                  <option value="free_trial">Free Trial</option>
-                  <option value="basic">Basic</option>
-                  <option value="premium">Premium</option>
-                </select>
+                <label className="text-xs text-muted-foreground mb-1 block">City</label>
+                <Input value={editingRestaurant.city} onChange={(e) => setEditingRestaurant({ ...editingRestaurant, city: e.target.value })} className="rounded-xl" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs text-muted-foreground mb-1 block">Subscription Plan</label>
+                  <select
+                    value={editingRestaurant.plan}
+                    onChange={(e) => setEditingRestaurant({ ...editingRestaurant, plan: e.target.value as AdminRestaurant["plan"] })}
+                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
+                  >
+                    <option value="">None</option>
+                    <option value="starter">Starter</option>
+                    <option value="professional">Professional</option>
+                    <option value="enterprise">Enterprise</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs text-muted-foreground mb-1 block">Subscription Status</label>
+                  <select
+                    value={editingRestaurant.subscriptionStatus}
+                    onChange={(e) => setEditingRestaurant({ ...editingRestaurant, subscriptionStatus: e.target.value as AdminRestaurant["subscriptionStatus"] })}
+                    className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
+                  >
+                    <option value="none">Not subscribed</option>
+                    <option value="trial">Free trial</option>
+                    <option value="pending_payment">Waiting for payment</option>
+                    <option value="active">Paid</option>
+                  </select>
+                </div>
               </div>
               <Button onClick={saveEdit} className="w-full rounded-xl">Save Changes</Button>
             </div>

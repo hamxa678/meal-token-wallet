@@ -4,6 +4,10 @@ import {
   Bell, CheckCircle2, XCircle, Clock, User, Zap, Timer, Copy, MessageSquare,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { errorMessage, formatWhen, italianToday, must } from "@/lib/platform";
 
 interface WelfareRequest {
   id: string;
@@ -19,29 +23,6 @@ interface WelfareRequest {
   timerExpired?: boolean;
   time: string;
 }
-
-const MOCK_INCOMING: WelfareRequest[] = [
-  {
-    id: "wr1",
-    studentName: "Raj Patel",
-    studentId: "MAT-2024-001",
-    university: "Università di Bologna",
-    tokenType: "lunch",
-    tokenAmount: 4.3,
-    status: "pending",
-    time: "Just now",
-  },
-  {
-    id: "wr2",
-    studentName: "Alessia Rossi",
-    studentId: "MAT-2024-042",
-    university: "Università di Bologna",
-    tokenType: "dinner",
-    tokenAmount: 11.8,
-    status: "pending",
-    time: "2 min ago",
-  },
-];
 
 const PREDEFINED_FAILURE_MESSAGES = [
   "POS could not process the code",
@@ -180,76 +161,69 @@ function FailureMessagePicker({
 }
 
 export default function WelfareRequestsPage() {
-  const [requests, setRequests] = useState<WelfareRequest[]>(MOCK_INCOMING);
+  const { restaurant } = useAuth();
+  const queryClient = useQueryClient();
   const [showFailurePicker, setShowFailurePicker] = useState<string | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [expiredIds, setExpiredIds] = useState<string[]>([]);
 
-  useEffect(() => {
-    const hasPending = requests.some((r) => r.status === "pending");
-    if (hasPending) {
-      try {
-        if (!audioRef.current) {
-          audioRef.current = new Audio("data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgkKaviGI5OWOQl5Z/bWRkgI+Wl4+Bf3h8h4uPj4eEgoOGiIqJhoOBgYOGiIqJhYKAgIOGiYqIhIGAg4aJioiEgYCDhomKiA==");
-        }
-        audioRef.current.play().catch(() => {});
-      } catch {}
-    }
-  }, [requests]);
+  const { data: rows = [] } = useQuery({
+    queryKey: ["welfare-incoming", restaurant?.id],
+    enabled: !!restaurant,
+    queryFn: async () =>
+      (await must(
+        supabase.from("welfare_requests").select("*").eq("restaurant_id", restaurant!.id).neq("status", "cancelled")
+          // Today's requests, plus any code still waiting for a result.
+          .or(`token_date.eq.${italianToday()},status.eq.code_sent`)
+          .order("created_at", { ascending: false }).limit(100),
+      )) ?? [],
+  });
 
-  const handleApprove = (id: string) => {
-    setRequests((prev) =>
-      prev.map((r) => r.id === id ? { ...r, status: "approved" as const } : r)
-    );
-    toast.success("Request approved. Waiting for student to send code…");
+  const requests: WelfareRequest[] = rows.map((r) => {
+    const codeReceivedAt = r.code_sent_at ? Date.parse(r.code_sent_at) : undefined;
+    return {
+      id: r.id,
+      studentName: r.student_name,
+      studentId: r.student_code,
+      university: r.university,
+      tokenType: r.token_type as "lunch" | "dinner",
+      tokenAmount: Number(r.amount),
+      status: (r.status === "code_sent" ? "code_received" : r.status) as WelfareRequest["status"],
+      code: r.code ?? undefined,
+      codeReceivedAt,
+      failureReason: r.failure_reason ?? undefined,
+      timerExpired: expiredIds.includes(r.id) || (!!codeReceivedAt && Date.now() - codeReceivedAt >= 60_000),
+      time: formatWhen(r.created_at),
+    };
+  });
 
-    setTimeout(() => {
-      const mockCode = `WF${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
-      setRequests((prev) =>
-        prev.map((r) =>
-          r.id === id && r.status === "approved"
-            ? { ...r, status: "code_received" as const, code: mockCode, codeReceivedAt: Date.now() }
-            : r
-        )
-      );
-      toast("🔔 Student sent token code!", { description: "Open it now — 1 minute countdown started!" });
-      try {
-        new Audio("data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgkKaviGI5OWOQl5Z/bWRkgI+Wl4+Bf3h8h4uPj4eEgoOGiIqJhoOBgYOGiIqJhYKAgIOGiYqIhIGAg4aJioiEgYCDhomKiA==").play().catch(() => {});
-      } catch {}
-    }, 3000);
-  };
+  const action = useMutation({
+    mutationFn: async (run: () => Promise<void>) => run(),
+    onError: (e) => toast.error(errorMessage(e)),
+    onSettled: () => queryClient.invalidateQueries(),
+  });
 
-  const handleReject = (id: string) => {
-    setRequests((prev) =>
-      prev.map((r) => r.id === id ? { ...r, status: "rejected" as const } : r)
-    );
-    toast.info("Request rejected.");
-  };
+  const respond = (id: string, approve: boolean) =>
+    action.mutate(async () => {
+      await must(supabase.rpc("respond_welfare_request", { p_id: id, p_approve: approve }));
+      if (approve) toast.success("Request approved. Waiting for student to send code…");
+      else toast.info("Request rejected.");
+    });
+  const handleApprove = (id: string) => respond(id, true);
+  const handleReject = (id: string) => respond(id, false);
 
-  const handleMarkRedeemed = useCallback((id: string) => {
-    setRequests((prev) =>
-      prev.map((r) => r.id === id ? { ...r, status: "redeemed" as const } : r)
-    );
-    setShowFailurePicker(null);
-    toast.success("Token redeemed successfully! ✓");
-  }, []);
-
-  const handleMarkFailed = useCallback((id: string, reason: string) => {
-    setRequests((prev) =>
-      prev.map((r) => r.id === id ? { ...r, status: "failed" as const, failureReason: reason } : r)
-    );
-    setShowFailurePicker(null);
-    toast.error("Redemption marked as failed.");
-  }, []);
+  const resolve = (id: string, success: boolean, reason?: string) =>
+    action.mutate(async () => {
+      await must(supabase.rpc("resolve_welfare_request", { p_id: id, p_success: success, p_reason: reason }));
+      setShowFailurePicker(null);
+      if (success) toast.success("Token redeemed successfully! ✓");
+      else toast.error("Redemption marked as failed.");
+    });
+  const handleMarkRedeemed = (id: string) => resolve(id, true);
+  const handleMarkFailed = (id: string, reason: string) => resolve(id, false, reason);
 
   const handleTimerExpired = useCallback((id: string) => {
     // Don't auto-fail — just mark timer as expired so UI shows "time's up" but keeps buttons
-    setRequests((prev) =>
-      prev.map((r) =>
-        r.id === id && r.status === "code_received"
-          ? { ...r, timerExpired: true }
-          : r
-      )
-    );
+    setExpiredIds((prev) => [...prev, id]);
     toast("⏱ Timer expired — please mark Redeemed or Failed manually.", { duration: 5000 });
   }, []);
 

@@ -1,17 +1,24 @@
-import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { CheckCircle2, XCircle, Clock, CreditCard, ArrowRightLeft, UserPlus } from "lucide-react";
 import { toast } from "sonner";
-import { mockCardRequests, mockStudentCards } from "@/data/restaurantMock";
-import type { CardRequest } from "@/data/restaurantMock";
+import { supabase } from "@/integrations/supabase/client";
+import { useCardRequests, useRestaurantStudents } from "@/hooks/useData";
+import { errorMessage, must } from "@/lib/platform";
 
 export default function CardRequests() {
-  const [requests, setRequests] = useState<CardRequest[]>(mockCardRequests);
+  const queryClient = useQueryClient();
+  const { requests } = useCardRequests();
+  const { data: students = [] } = useRestaurantStudents();
+  const cards = students.filter((c) => c.cardActive);
 
-  const handleAction = (id: string, action: "accepted" | "rejected") => {
-    setRequests(requests.map((r) => r.id === id ? { ...r, status: action } : r));
-    toast.success(`Request ${action}`);
-  };
+  const respond = useMutation({
+    mutationFn: (v: { id: string; accept: boolean }) => must(supabase.rpc("respond_card_request", { p_id: v.id, p_accept: v.accept })),
+    onSuccess: (_d, v) => toast.success(`Request ${v.accept ? "accepted" : "rejected"}`),
+    onError: (e) => toast.error(errorMessage(e)),
+    onSettled: () => queryClient.invalidateQueries(),
+  });
+  const handleAction = (id: string, action: "accepted" | "rejected") => respond.mutate({ id, accept: action === "accepted" });
 
   const pending = requests.filter((r) => r.status === "pending");
   const resolved = requests.filter((r) => r.status !== "pending");
@@ -35,8 +42,8 @@ export default function CardRequests() {
       <ScrollReveal delay={60}>
         <div className="mx-5 mt-3 rounded-2xl bg-card border border-border p-4">
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Cards Currently Held</p>
-          <p className="text-2xl font-bold">{mockStudentCards.length}</p>
-          <p className="text-xs text-muted-foreground">students · €{mockStudentCards.reduce((s, c) => s + c.creditBalance, 0).toFixed(2)} total credit</p>
+          <p className="text-2xl font-bold">{cards.length}</p>
+          <p className="text-xs text-muted-foreground">students · €{students.reduce((s, c) => s + c.creditBalance, 0).toFixed(2)} total credit</p>
         </div>
       </ScrollReveal>
 
@@ -66,8 +73,8 @@ export default function CardRequests() {
                     </div>
                     <p className="text-sm font-medium">{req.studentName}</p>
                     <p className="text-xs text-muted-foreground">{req.studentId} · {req.university}</p>
-                    {req.fromRestaurant && (
-                      <p className="text-xs text-muted-foreground mt-1">From: {req.fromRestaurant}</p>
+                    {req.otherRestaurant && (
+                      <p className="text-xs text-muted-foreground mt-1">{req.type === "swap_in" ? "From" : "To"}: {req.otherRestaurant}</p>
                     )}
                     <div className="flex gap-2 mt-3">
                       <button onClick={() => handleAction(req.id, "accepted")} className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-accent py-2 text-xs font-semibold text-accent-foreground active:scale-[0.97] transition-transform">
@@ -97,8 +104,8 @@ export default function CardRequests() {
                     <p className="text-sm font-medium">{req.studentName}</p>
                     <p className="text-xs text-muted-foreground">{typeConfig[req.type].label}</p>
                   </div>
-                  <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${req.status === "accepted" ? "bg-accent/10 text-accent" : "bg-destructive/10 text-destructive"}`}>
-                    {req.status}
+                  <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${req.status === "accepted" ? "bg-accent/10 text-accent" : req.status === "waiting" ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}`}>
+                    {req.status === "waiting" ? "waiting for other restaurant" : req.status}
                   </span>
                 </div>
               ))}

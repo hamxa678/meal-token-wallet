@@ -1,10 +1,20 @@
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { TokenCard } from "@/components/TokenCard";
 import { TransactionRow } from "@/components/TransactionRow";
-import { mockTransactions } from "@/data/mock";
+import { useWallet } from "@/hooks/useData";
+import { euro, tokenStatus } from "@/lib/platform";
 import { Wallet as WalletIcon, ArrowUpRight, ArrowDownLeft } from "lucide-react";
 
 export default function WalletPage() {
+  const { activity, totalCredit, lunchUsed, dinnerUsed, lunchPrice, dinnerPrice } = useWallet();
+  const lunch = tokenStatus("lunch", lunchUsed);
+  const dinner = tokenStatus("dinner", dinnerUsed);
+  const open = [
+    lunch === "active" || lunch === "pending" ? lunchPrice : 0,
+    dinner === "active" || dinner === "pending" ? dinnerPrice : 0,
+  ].filter(Boolean);
+  const tokenTotal = open.reduce((s, v) => s + v, 0);
+
   return (
     <div className="min-h-screen pb-24">
       <header className="px-5 pt-12 pb-2">
@@ -20,7 +30,7 @@ export default function WalletPage() {
             <WalletIcon size={16} />
             <span>Total Balance</span>
           </div>
-          <p className="mt-2 font-display text-4xl font-bold tabular-nums leading-none">€47.50</p>
+          <p className="mt-2 font-display text-4xl font-bold tabular-nums leading-none">{euro(totalCredit + tokenTotal)}</p>
         </div>
       </ScrollReveal>
 
@@ -32,8 +42,8 @@ export default function WalletPage() {
               <ArrowDownLeft size={14} className="text-token-active" />
               Token Balance
             </div>
-            <p className="mt-1 font-display text-2xl font-bold tabular-nums">€10.00</p>
-            <p className="mt-1 text-xs text-muted-foreground">2 tokens today</p>
+            <p className="mt-1 font-display text-2xl font-bold tabular-nums">{euro(tokenTotal)}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{open.length} {open.length === 1 ? "token" : "tokens"} left today</p>
           </div>
         </ScrollReveal>
         <ScrollReveal delay={200}>
@@ -42,7 +52,7 @@ export default function WalletPage() {
               <ArrowUpRight size={14} className="text-primary" />
               Credit Balance
             </div>
-            <p className="mt-1 font-display text-2xl font-bold tabular-nums">€37.50</p>
+            <p className="mt-1 font-display text-2xl font-bold tabular-nums">{euro(totalCredit)}</p>
             <p className="mt-1 text-xs text-muted-foreground">Usable anytime</p>
           </div>
         </ScrollReveal>
@@ -55,10 +65,10 @@ export default function WalletPage() {
         </ScrollReveal>
         <div className="mt-3 space-y-3">
           <ScrollReveal delay={320}>
-            <TokenCard label="Lunch Token" timeWindow="11:00 – 15:00" value="€5.00" status="used" />
+            <TokenCard label="Lunch Token" timeWindow="11:00 – 15:00" value={euro(lunchPrice)} status={lunch} />
           </ScrollReveal>
           <ScrollReveal delay={380}>
-            <TokenCard label="Dinner Token" timeWindow="18:00 – 21:00" value="€5.00" status="pending" />
+            <TokenCard label="Dinner Token" timeWindow="18:00 – 21:00" value={euro(dinnerPrice)} status={dinner} />
           </ScrollReveal>
         </div>
       </section>
@@ -70,9 +80,10 @@ export default function WalletPage() {
         </ScrollReveal>
         <ScrollReveal delay={500}>
           <div className="mt-2 divide-y divide-border">
-            {mockTransactions.map((tx) => (
+            {activity.map((tx) => (
               <TransactionRow key={tx.id} tx={tx} />
             ))}
+            {activity.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">No transactions yet.</p>}
           </div>
         </ScrollReveal>
       </section>

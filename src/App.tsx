@@ -7,6 +7,9 @@ import { BottomNav } from "@/components/BottomNav";
 import { RestaurantBottomNav } from "@/components/RestaurantBottomNav";
 import { AdminSidebar } from "@/components/AdminSidebar";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { IncomingInvites } from "@/components/IncomingInvites";
+import { AuthProvider, useAuth, type Role } from "@/hooks/useAuth";
+import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import Dashboard from "./pages/Dashboard";
 import Restaurants from "./pages/Restaurants";
 import RestaurantDetail from "./pages/RestaurantDetail";
@@ -38,24 +41,35 @@ import AdminSettings from "./pages/admin/AdminSettings";
 
 const queryClient = new QueryClient();
 
-function RequireStudentAuth({ children }: { children: React.ReactNode }) {
-  const loggedIn = localStorage.getItem("stu_logged_in") === "true";
-  const location = useLocation();
-  if (!loggedIn) return <Navigate to="/login" state={{ from: location }} replace />;
-  return <>{children}</>;
-}
+const home: Record<Role, string> = { student: "/", restaurant: "/r/dashboard", admin: "/admin/dashboard" };
 
-function RequireRestaurantAuth({ children }: { children: React.ReactNode }) {
-  const loggedIn = localStorage.getItem("rest_logged_in") === "true";
+function RequireRole({ role, children }: { role: Role; children: React.ReactNode }) {
+  const { session, loading, failed, roles, student, restaurant, signOut } = useAuth();
   const location = useLocation();
-  if (!loggedIn) return <Navigate to="/login" state={{ from: location }} replace />;
-  return <>{children}</>;
-}
+  const loginPath = role === "admin" ? "/admin/login" : "/login";
 
-function RequireAdminAuth({ children }: { children: React.ReactNode }) {
-  const loggedIn = localStorage.getItem("admin_logged_in") === "true";
-  if (!loggedIn) return <Navigate to="/admin/login" replace />;
-  return <>{children}</>;
+  if (loading) return <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">Loading…</div>;
+  if (!session) return <Navigate to={loginPath} state={{ from: location }} replace />;
+
+  const status = role === "student" ? student?.status : role === "restaurant" ? restaurant?.status : "active";
+  const allowed = roles.includes(role);
+  if (allowed && status === "active") return <>{children}</>;
+
+  const other = roles.find((r) => r !== role);
+  if (!failed && !allowed && other) return <Navigate to={home[other]} replace />;
+
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
+      <p className="text-sm text-muted-foreground">
+        {failed
+          ? "We couldn't load your account. Check your connection and reload."
+          : !allowed
+            ? "This account doesn't have access to this area."
+            : `Your account is ${status}. Please contact the platform admin.`}
+      </p>
+      <button onClick={signOut} className="rounded-xl bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground">Log out</button>
+    </div>
+  );
 }
 
 function AuthLayout({ children }: { children: React.ReactNode }) {
@@ -63,8 +77,10 @@ function AuthLayout({ children }: { children: React.ReactNode }) {
 }
 
 function StudentLayout({ children }: { children: React.ReactNode }) {
+  useLiveUpdates("student");
   return (
     <div className="mx-auto max-w-lg">
+      <IncomingInvites />
       {children}
       <BottomNav />
     </div>
@@ -72,6 +88,7 @@ function StudentLayout({ children }: { children: React.ReactNode }) {
 }
 
 function RestaurantLayout({ children }: { children: React.ReactNode }) {
+  useLiveUpdates("restaurant");
   return (
     <div className="mx-auto max-w-lg">
       {children}
@@ -104,44 +121,46 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
+        <AuthProvider>
         <Routes>
           {/* Auth routes */}
           <Route path="/login" element={<AuthLayout><Login /></AuthLayout>} />
           <Route path="/signup" element={<AuthLayout><Signup /></AuthLayout>} />
 
           {/* Student routes */}
-          <Route path="/" element={<RequireStudentAuth><StudentLayout><Dashboard /></StudentLayout></RequireStudentAuth>} />
-          <Route path="/restaurants" element={<RequireStudentAuth><StudentLayout><Restaurants /></StudentLayout></RequireStudentAuth>} />
-          <Route path="/restaurants/:id" element={<RequireStudentAuth><StudentLayout><RestaurantDetail /></StudentLayout></RequireStudentAuth>} />
-          <Route path="/wallet" element={<RequireStudentAuth><StudentLayout><WalletPage /></StudentLayout></RequireStudentAuth>} />
-          <Route path="/history" element={<RequireStudentAuth><StudentLayout><History /></StudentLayout></RequireStudentAuth>} />
-          <Route path="/gift" element={<RequireStudentAuth><StudentLayout><GiftPage /></StudentLayout></RequireStudentAuth>} />
-          <Route path="/card-swap" element={<RequireStudentAuth><StudentLayout><CardSwapPage /></StudentLayout></RequireStudentAuth>} />
-          <Route path="/welfare" element={<RequireStudentAuth><StudentLayout><WelfareRedemptionPage /></StudentLayout></RequireStudentAuth>} />
+          <Route path="/" element={<RequireRole role="student"><StudentLayout><Dashboard /></StudentLayout></RequireRole>} />
+          <Route path="/restaurants" element={<RequireRole role="student"><StudentLayout><Restaurants /></StudentLayout></RequireRole>} />
+          <Route path="/restaurants/:id" element={<RequireRole role="student"><StudentLayout><RestaurantDetail /></StudentLayout></RequireRole>} />
+          <Route path="/wallet" element={<RequireRole role="student"><StudentLayout><WalletPage /></StudentLayout></RequireRole>} />
+          <Route path="/history" element={<RequireRole role="student"><StudentLayout><History /></StudentLayout></RequireRole>} />
+          <Route path="/gift" element={<RequireRole role="student"><StudentLayout><GiftPage /></StudentLayout></RequireRole>} />
+          <Route path="/card-swap" element={<RequireRole role="student"><StudentLayout><CardSwapPage /></StudentLayout></RequireRole>} />
+          <Route path="/welfare" element={<RequireRole role="student"><StudentLayout><WelfareRedemptionPage /></StudentLayout></RequireRole>} />
 
           {/* Restaurant routes */}
-          <Route path="/r/dashboard" element={<RequireRestaurantAuth><RestaurantLayout><RestaurantDashboard /></RestaurantLayout></RequireRestaurantAuth>} />
-          <Route path="/r/menu" element={<RequireRestaurantAuth><RestaurantLayout><MenuManagement /></RestaurantLayout></RequireRestaurantAuth>} />
-          <Route path="/r/orders" element={<RequireRestaurantAuth><RestaurantLayout><OrderManagement /></RestaurantLayout></RequireRestaurantAuth>} />
-          <Route path="/r/tokens" element={<RequireRestaurantAuth><RestaurantLayout><TokenRedemptionPage /></RestaurantLayout></RequireRestaurantAuth>} />
-          <Route path="/r/cards" element={<RequireRestaurantAuth><RestaurantLayout><CardRequests /></RestaurantLayout></RequireRestaurantAuth>} />
-          <Route path="/r/reports" element={<RequireRestaurantAuth><RestaurantLayout><StudentReports /></RestaurantLayout></RequireRestaurantAuth>} />
-          <Route path="/r/students" element={<RequireRestaurantAuth><RestaurantLayout><StudentCardsList /></RestaurantLayout></RequireRestaurantAuth>} />
-          <Route path="/r/students/:studentId" element={<RequireRestaurantAuth><RestaurantLayout><StudentDetailPage /></RestaurantLayout></RequireRestaurantAuth>} />
-          <Route path="/r/subscription" element={<RequireRestaurantAuth><RestaurantLayout><SubscriptionPage /></RestaurantLayout></RequireRestaurantAuth>} />
-          <Route path="/r/welfare" element={<RequireRestaurantAuth><RestaurantLayout><WelfareRequestsPage /></RestaurantLayout></RequireRestaurantAuth>} />
+          <Route path="/r/dashboard" element={<RequireRole role="restaurant"><RestaurantLayout><RestaurantDashboard /></RestaurantLayout></RequireRole>} />
+          <Route path="/r/menu" element={<RequireRole role="restaurant"><RestaurantLayout><MenuManagement /></RestaurantLayout></RequireRole>} />
+          <Route path="/r/orders" element={<RequireRole role="restaurant"><RestaurantLayout><OrderManagement /></RestaurantLayout></RequireRole>} />
+          <Route path="/r/tokens" element={<RequireRole role="restaurant"><RestaurantLayout><TokenRedemptionPage /></RestaurantLayout></RequireRole>} />
+          <Route path="/r/cards" element={<RequireRole role="restaurant"><RestaurantLayout><CardRequests /></RestaurantLayout></RequireRole>} />
+          <Route path="/r/reports" element={<RequireRole role="restaurant"><RestaurantLayout><StudentReports /></RestaurantLayout></RequireRole>} />
+          <Route path="/r/students" element={<RequireRole role="restaurant"><RestaurantLayout><StudentCardsList /></RestaurantLayout></RequireRole>} />
+          <Route path="/r/students/:studentId" element={<RequireRole role="restaurant"><RestaurantLayout><StudentDetailPage /></RestaurantLayout></RequireRole>} />
+          <Route path="/r/subscription" element={<RequireRole role="restaurant"><RestaurantLayout><SubscriptionPage /></RestaurantLayout></RequireRole>} />
+          <Route path="/r/welfare" element={<RequireRole role="restaurant"><RestaurantLayout><WelfareRequestsPage /></RestaurantLayout></RequireRole>} />
 
           {/* Admin routes */}
           <Route path="/admin/login" element={<AdminLogin />} />
-          <Route path="/admin/dashboard" element={<RequireAdminAuth><AdminLayout><AdminDashboard /></AdminLayout></RequireAdminAuth>} />
-          <Route path="/admin/restaurants" element={<RequireAdminAuth><AdminLayout><AdminRestaurants /></AdminLayout></RequireAdminAuth>} />
-          <Route path="/admin/students" element={<RequireAdminAuth><AdminLayout><AdminStudents /></AdminLayout></RequireAdminAuth>} />
-          <Route path="/admin/transactions" element={<RequireAdminAuth><AdminLayout><AdminTransactions /></AdminLayout></RequireAdminAuth>} />
-          <Route path="/admin/coupons" element={<RequireAdminAuth><AdminLayout><AdminCoupons /></AdminLayout></RequireAdminAuth>} />
-          <Route path="/admin/settings" element={<RequireAdminAuth><AdminLayout><AdminSettings /></AdminLayout></RequireAdminAuth>} />
+          <Route path="/admin/dashboard" element={<RequireRole role="admin"><AdminLayout><AdminDashboard /></AdminLayout></RequireRole>} />
+          <Route path="/admin/restaurants" element={<RequireRole role="admin"><AdminLayout><AdminRestaurants /></AdminLayout></RequireRole>} />
+          <Route path="/admin/students" element={<RequireRole role="admin"><AdminLayout><AdminStudents /></AdminLayout></RequireRole>} />
+          <Route path="/admin/transactions" element={<RequireRole role="admin"><AdminLayout><AdminTransactions /></AdminLayout></RequireRole>} />
+          <Route path="/admin/coupons" element={<RequireRole role="admin"><AdminLayout><AdminCoupons /></AdminLayout></RequireRole>} />
+          <Route path="/admin/settings" element={<RequireRole role="admin"><AdminLayout><AdminSettings /></AdminLayout></RequireRole>} />
 
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>

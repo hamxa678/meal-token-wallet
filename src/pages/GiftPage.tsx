@@ -1,87 +1,92 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { Gift, Send, ArrowRight, QrCode, UserPlus, X, Check, XCircle } from "lucide-react";
-import { myCreditedRestaurants, mockRestaurants } from "@/data/mock";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { useWallet } from "@/hooks/useData";
+import { StudentPicker, type Friend } from "@/components/StudentPicker";
+import { errorMessage, initials, must } from "@/lib/platform";
 import { toast } from "sonner";
 import { QRCodeSVG } from "qrcode.react";
 
-const friends = [
-  { id: "1", name: "Alessia Rossi", initials: "AR", studentId: "S10421" },
-  { id: "2", name: "Matteo Bianchi", initials: "MB", studentId: "S10587" },
-  { id: "3", name: "Sofia Conti", initials: "SC", studentId: "S10302" },
-  { id: "4", name: "Luca Ferrari", initials: "LF", studentId: "S10198" },
-];
-
 type Tab = "send" | "request";
-
-// Mock incoming requests
-const mockIncomingRequests = [
-  { id: "req1", from: "Sofia Conti", initials: "SC", amount: 5, restaurantName: "Trattoria da Marco", date: "Today, 10:30" },
-];
 
 export default function GiftPage() {
   const [tab, setTab] = useState<Tab>("send");
 
+  const { student } = useAuth();
+  const queryClient = useQueryClient();
+  const { restaurants, credited } = useWallet();
+  const [params] = useSearchParams();
+  const linkedRequest = params.get("request");
+
   // Send state
-  const [selectedFriend, setSelectedFriend] = useState<string | null>(null);
+  const [selectedFriend, setSelectedFriend] = useState<Friend | null>(null);
   const [selectedRestaurant, setSelectedRestaurant] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
 
   // Request state
-  const [requestId, setRequestId] = useState("");
+  const [requestFriend, setRequestFriend] = useState<Friend | null>(null);
   const [requestRestaurant, setRequestRestaurant] = useState<string | null>(null);
   const [requestAmount, setRequestAmount] = useState("");
   const [qrData, setQrData] = useState<string | null>(null);
 
-  const [incomingRequests, setIncomingRequests] = useState(mockIncomingRequests);
+  const { data: incomingRequests = [] } = useQuery({
+    queryKey: ["gift-requests", student?.id],
+    enabled: !!student,
+    queryFn: async () =>
+      (await must(
+        supabase.from("gift_requests").select("*").eq("payer_id", student!.id).eq("status", "pending").order("created_at", { ascending: false }).limit(20),
+      )) ?? [],
+  });
 
-  const selectedRest = myCreditedRestaurants.find((r) => r.id === selectedRestaurant);
+  const sendable = credited.filter((r) => r.creditBalance > 0);
+  const selectedRest = sendable.find((r) => r.id === selectedRestaurant);
   const maxSendable = selectedRest ? selectedRest.creditBalance : 0;
 
+  const action = useMutation({
+    mutationFn: async (run: () => Promise<void>) => run(),
+    onError: (e) => toast.error(errorMessage(e)),
+    onSettled: () => queryClient.invalidateQueries(),
+  });
+
   const handleSend = () => {
-    const friend = friends.find((f) => f.id === selectedFriend);
-    const rest = myCreditedRestaurants.find((r) => r.id === selectedRestaurant);
-    if (!friend || !rest || !amount) return;
+    if (!selectedFriend || !selectedRest || !amount) return;
     const val = parseFloat(amount);
     if (val > maxSendable) {
-      toast.error(`Insufficient balance at ${rest.name}`);
+      toast.error(`Insufficient balance at ${selectedRest.name}`);
       return;
     }
-    toast.success(`€${val.toFixed(2)} sent to ${friend.name} for ${rest.name}`);
-    setSelectedFriend(null);
-    setSelectedRestaurant(null);
-    setAmount("");
+    action.mutate(async () => {
+      await must(supabase.rpc("send_gift", { p_recipient: selectedFriend.id, p_restaurant: selectedRest.id, p_amount: val }));
+      toast.success(`€${val.toFixed(2)} sent to ${selectedFriend.full_name} for ${selectedRest.name}`);
+      setSelectedFriend(null);
+      setSelectedRestaurant(null);
+      setAmount("");
+    });
   };
 
   const handleGenerateQR = () => {
-    if (!requestId || !requestRestaurant || !requestAmount) {
+    if (!requestFriend || !requestRestaurant || !requestAmount) {
       toast.error("Fill in all fields to generate QR");
       return;
     }
-    const rest = [...myCreditedRestaurants, ...mockRestaurants].find((r) => r.id === requestRestaurant);
-    const payload = JSON.stringify({
-      type: "gift_request",
-      from: "current_user",
-      studentId: requestId,
-      restaurant: rest?.name,
-      restaurantId: requestRestaurant,
-      amount: parseFloat(requestAmount),
+    action.mutate(async () => {
+      const id = await must(
+        supabase.rpc("create_gift_request", { p_payer: requestFriend.id, p_restaurant: requestRestaurant, p_amount: parseFloat(requestAmount) }),
+      );
+      setQrData(`${window.location.origin}/gift?request=${id}`);
+      toast.success("QR code generated! Share it with your friend.");
     });
-    setQrData(payload);
-    toast.success("QR code generated! Share it with your friend.");
   };
 
-  const handleAcceptRequest = (reqId: string) => {
-    setIncomingRequests((prev) => prev.filter((r) => r.id !== reqId));
-    toast.success("Gift request accepted!");
-  };
-
-  const handleRejectRequest = (reqId: string) => {
-    setIncomingRequests((prev) => prev.filter((r) => r.id !== reqId));
-    toast("Gift request declined");
-  };
-
-  const allRestaurants = [...myCreditedRestaurants, ...mockRestaurants.filter((r) => !myCreditedRestaurants.some((cr) => cr.id === r.id))];
+  const respond = (reqId: string, accept: boolean) =>
+    action.mutate(async () => {
+      await must(supabase.rpc("respond_gift_request", { p_id: reqId, p_accept: accept }));
+      toast(accept ? "Gift request accepted!" : "Gift request declined");
+    });
 
   const inputClass =
     "w-full rounded-xl border border-border bg-card py-2.5 px-4 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring";
@@ -97,29 +102,39 @@ export default function GiftPage() {
         </ScrollReveal>
       </header>
 
+      {linkedRequest && !incomingRequests.some((r) => r.id === linkedRequest) && (
+        <p className="mx-5 mt-3 rounded-xl border border-border bg-card p-3 text-xs text-muted-foreground">
+          The scanned request was already answered, or it was made for a different student.
+        </p>
+      )}
+
       {/* Incoming requests */}
       {incomingRequests.length > 0 && (
         <ScrollReveal className="px-5 pt-4" delay={60}>
-          <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4">
-            <p className="text-xs font-semibold uppercase tracking-wider text-primary mb-3">Incoming Requests</p>
+          <div className="space-y-3 rounded-2xl border border-primary/20 bg-primary/5 p-4">
+            <p className="text-xs font-semibold uppercase tracking-wider text-primary">Incoming Requests</p>
             {incomingRequests.map((req) => (
-              <div key={req.id} className="flex items-center gap-3">
+              <div key={req.id} className={`flex items-center gap-3 rounded-xl ${req.id === linkedRequest ? "bg-card p-2 ring-2 ring-primary" : ""}`}>
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground">
-                  {req.initials}
+                  {initials(req.requester_name)}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate">{req.from}</p>
-                  <p className="text-xs text-muted-foreground">€{req.amount.toFixed(2)} · {req.restaurantName}</p>
+                  <p className="text-sm font-medium truncate">{req.requester_name}</p>
+                  <p className="text-xs text-muted-foreground">€{Number(req.amount).toFixed(2)} · {req.restaurant_name}</p>
                 </div>
                 <div className="flex gap-1.5">
                   <button
-                    onClick={() => handleAcceptRequest(req.id)}
+                    aria-label="Accept"
+                    disabled={action.isPending}
+                    onClick={() => respond(req.id, true)}
                     className="flex h-8 w-8 items-center justify-center rounded-lg bg-token-active/15 text-token-active active:scale-90 transition-transform"
                   >
                     <Check size={16} />
                   </button>
                   <button
-                    onClick={() => handleRejectRequest(req.id)}
+                    aria-label="Reject"
+                    disabled={action.isPending}
+                    onClick={() => respond(req.id, false)}
                     className="flex h-8 w-8 items-center justify-center rounded-lg bg-destructive/10 text-destructive active:scale-90 transition-transform"
                   >
                     <XCircle size={16} />
@@ -158,7 +173,10 @@ export default function GiftPage() {
               <p className="text-xs text-muted-foreground mt-0.5">Credits are tied to the restaurant where your card is held</p>
             </ScrollReveal>
             <div className="mt-3 space-y-2">
-              {myCreditedRestaurants.map((r, i) => (
+              {sendable.length === 0 && (
+                <p className="rounded-xl border border-border bg-card p-4 text-center text-sm text-muted-foreground">You don't have any credit to send yet.</p>
+              )}
+              {sendable.map((r, i) => (
                 <ScrollReveal key={r.id} delay={180 + i * 50}>
                   <button
                     onClick={() => { setSelectedRestaurant(r.id); setAmount(""); }}
@@ -189,28 +207,21 @@ export default function GiftPage() {
               <ScrollReveal>
                 <h2 className="font-display text-base font-semibold">2. Choose a friend</h2>
               </ScrollReveal>
-              <div className="mt-3 space-y-2">
-                {friends.map((f, i) => (
-                  <ScrollReveal key={f.id} delay={60 + i * 50}>
-                    <button
-                      onClick={() => setSelectedFriend(f.id)}
-                      className={`flex w-full items-center gap-3 rounded-xl border p-3 transition-all active:scale-[0.98] ${
-                        selectedFriend === f.id
-                          ? "border-primary bg-primary/5"
-                          : "border-border bg-card hover:border-primary/30"
-                      }`}
-                    >
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground">
-                        {f.initials}
-                      </div>
-                      <div className="text-left min-w-0">
-                        <span className="font-medium text-sm">{f.name}</span>
-                        <p className="text-xs text-muted-foreground">{f.studentId}</p>
-                      </div>
-                      {selectedFriend === f.id && <ArrowRight size={14} className="ml-auto text-primary" />}
-                    </button>
-                  </ScrollReveal>
-                ))}
+              <div className="mt-3">
+                {selectedFriend ? (
+                  <div className="flex items-center gap-3 rounded-xl border border-primary bg-primary/5 p-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground">
+                      {initials(selectedFriend.full_name)}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span className="font-medium text-sm">{selectedFriend.full_name}</span>
+                      <p className="text-xs text-muted-foreground">{selectedFriend.student_code}</p>
+                    </div>
+                    <button aria-label="Change friend" onClick={() => setSelectedFriend(null)} className="text-muted-foreground"><X size={16} /></button>
+                  </div>
+                ) : (
+                  <StudentPicker onPick={setSelectedFriend} />
+                )}
               </div>
             </section>
           )}
@@ -237,7 +248,7 @@ export default function GiftPage() {
                   </div>
                   <button
                     onClick={handleSend}
-                    disabled={!amount || parseFloat(amount) <= 0 || parseFloat(amount) > maxSendable}
+                    disabled={action.isPending || !amount || parseFloat(amount) <= 0 || parseFloat(amount) > maxSendable}
                     className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors active:scale-95 disabled:opacity-40"
                   >
                     <Send size={16} />
@@ -273,23 +284,26 @@ export default function GiftPage() {
 
           <ScrollReveal delay={180}>
             <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Friend's Name or Student ID</label>
-            <input
-              type="text"
-              value={requestId}
-              onChange={(e) => setRequestId(e.target.value)}
-              placeholder="e.g. S10421 or Alessia Rossi"
-              className={`${inputClass} mt-2`}
-            />
+            <div className="mt-2">
+              {requestFriend ? (
+                <div className={`${inputClass} flex items-center justify-between`}>
+                  <span>{requestFriend.full_name} · {requestFriend.student_code}</span>
+                  <button aria-label="Change friend" onClick={() => { setRequestFriend(null); setQrData(null); }} className="text-muted-foreground"><X size={16} /></button>
+                </div>
+              ) : (
+                <StudentPicker onPick={setRequestFriend} />
+              )}
+            </div>
           </ScrollReveal>
 
           <ScrollReveal delay={220}>
             <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Restaurant</label>
             <p className="text-xs text-muted-foreground mt-0.5 mb-2">Choose which restaurant the credits should be for</p>
             <div className="space-y-2 max-h-48 overflow-y-auto">
-              {allRestaurants.map((r) => (
+              {restaurants.map((r) => (
                 <button
                   key={r.id}
-                  onClick={() => setRequestRestaurant(r.id)}
+                  onClick={() => { setRequestRestaurant(r.id); setQrData(null); }}
                   className={`flex w-full items-center gap-3 rounded-xl border p-2.5 transition-all active:scale-[0.98] ${
                     requestRestaurant === r.id
                       ? "border-primary bg-primary/5"
@@ -325,7 +339,7 @@ export default function GiftPage() {
           <ScrollReveal delay={300}>
             <button
               onClick={handleGenerateQR}
-              disabled={!requestId || !requestRestaurant || !requestAmount}
+              disabled={action.isPending || !requestFriend || !requestRestaurant || !requestAmount}
               className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-primary py-3 text-sm font-semibold text-primary-foreground shadow-lg active:scale-[0.98] transition-transform disabled:opacity-40"
             >
               <QrCode size={18} />

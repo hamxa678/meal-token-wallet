@@ -1,112 +1,100 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ScrollReveal } from "@/components/ScrollReveal";
-import { mockRestaurants } from "@/data/mock";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { useRestaurants } from "@/hooks/useData";
+import { errorMessage, italianToday, mealWindow as currentWindow, must } from "@/lib/platform";
 import {
   Zap, Clock, CheckCircle2, XCircle, Send, Bell, ArrowRight, RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 
-type RequestStatus =
-  | "idle"
-  | "pending_restaurant"      // waiting for restaurant to accept/reject
-  | "restaurant_approved"     // restaurant approved, student must send code
-  | "restaurant_rejected"     // restaurant rejected
-  | "code_sent"               // student sent the code
-  | "redemption_success"      // restaurant redeemed successfully
-  | "redemption_failed";      // redemption failed
-
-interface WelfareRequest {
-  restaurantId: string;
-  restaurantName: string;
-  status: RequestStatus;
-  tokenType: "lunch" | "dinner";
-  code: string;
-  failureReason?: string;
-  timestamp: number;
-}
-
-function getMealWindow(): "lunch" | "dinner" | null {
-  const hour = new Date().getHours();
-  if (hour >= 11 && hour < 15) return "lunch";
-  if (hour >= 18 && hour < 21) return "dinner";
-  return null;
-}
+const STATUS = {
+  pending: "pending_restaurant",
+  approved: "restaurant_approved",
+  rejected: "restaurant_rejected",
+  code_sent: "code_sent",
+  redeemed: "redemption_success",
+  failed: "redemption_failed",
+} as const;
 
 export default function WelfareRedemptionPage() {
+  const { student } = useAuth();
+  const queryClient = useQueryClient();
+  const { data: restaurants = [] } = useRestaurants();
   const [selectedRestaurantId, setSelectedRestaurantId] = useState<string | null>(null);
-  const [request, setRequest] = useState<WelfareRequest | null>(null);
+  const [dismissed, setDismissed] = useState<string | null>(() => localStorage.getItem("welfare_dismissed"));
   const [code, setCode] = useState("");
 
-  const mealWindow = getMealWindow();
+  const mealWindow = currentWindow();
 
-  // Simulate restaurant response after request is sent
-  useEffect(() => {
-    if (request?.status !== "pending_restaurant") return;
-    const timer = setTimeout(() => {
-      // 80% chance approval for demo
-      const approved = Math.random() > 0.2;
-      if (approved) {
-        setRequest((prev) => prev ? { ...prev, status: "restaurant_approved" } : null);
-        toast.success("Restaurant approved your request! Send your 360 Welfare code quickly.", { duration: 5000 });
-        // Play notification sound
-        try { new Audio("data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgkKaviGI5OWOQl5Z/bWRkgI+Wl4+Bf3h8h4uPj4eEgoOGiIqJhoOBgYOGiIqJhYKAgIOGiYqIhIGAg4aJioiEgYCDhomKiA==").play(); } catch {}
-      } else {
-        setRequest((prev) => prev ? { ...prev, status: "restaurant_rejected" } : null);
-        toast.error("Restaurant rejected your request.");
-      }
-    }, 3000);
-    return () => clearTimeout(timer);
-  }, [request?.status]);
+  const { data: latest } = useQuery({
+    queryKey: ["welfare-mine", student?.id],
+    enabled: !!student,
+    queryFn: () =>
+      must(
+        supabase.from("welfare_requests").select("*").eq("student_id", student!.id).eq("token_date", italianToday())
+          .neq("status", "cancelled").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      ),
+  });
 
-  // Simulate restaurant redemption after code is sent
-  useEffect(() => {
-    if (request?.status !== "code_sent") return;
-    const timer = setTimeout(() => {
-      const success = Math.random() > 0.25;
-      if (success) {
-        setRequest((prev) => prev ? { ...prev, status: "redemption_success" } : null);
-        toast.success("Token redeemed successfully! 🎉", { duration: 5000 });
-      } else {
-        setRequest((prev) => prev ? {
-          ...prev,
-          status: "redemption_failed",
-          failureReason: "Token code expired — took more than 1 minute to process on POS",
-        } : null);
-        toast.error("Redemption failed. See details below.");
-      }
-    }, 4000);
-    return () => clearTimeout(timer);
-  }, [request?.status]);
+  const finished = latest && ["rejected", "redeemed", "failed"].includes(latest.status);
+  const request =
+    latest && !(finished && latest.id === dismissed)
+      ? {
+          id: latest.id,
+          restaurantId: latest.restaurant_id,
+          restaurantName: restaurants.find((r) => r.id === latest.restaurant_id)?.name ?? "Restaurant",
+          status: STATUS[latest.status as keyof typeof STATUS],
+          tokenType: latest.token_type as "lunch" | "dinner",
+          amount: Number(latest.amount).toFixed(2),
+          failureReason: latest.failure_reason ?? "The restaurant could not redeem the code.",
+        }
+      : null;
+
+  const action = useMutation({
+    mutationFn: async (run: () => Promise<void>) => run(),
+    onError: (e) => toast.error(errorMessage(e)),
+    onSettled: () => queryClient.invalidateQueries(),
+  });
 
   const handleSendRequest = () => {
     if (!selectedRestaurantId || !mealWindow) return;
-    const restaurant = mockRestaurants.find((r) => r.id === selectedRestaurantId);
-    if (!restaurant) return;
-
-    setRequest({
-      restaurantId: selectedRestaurantId,
-      restaurantName: restaurant.name,
-      status: "pending_restaurant",
-      tokenType: mealWindow,
-      code: "",
-      timestamp: Date.now(),
+    const restaurant = restaurants.find((r) => r.id === selectedRestaurantId);
+    action.mutate(async () => {
+      await must(supabase.rpc("create_welfare_request", { p_restaurant: selectedRestaurantId }));
+      toast.info(`Request sent to ${restaurant?.name}. Waiting for approval…`);
     });
-    toast.info(`Request sent to ${restaurant.name}. Waiting for approval…`);
   };
 
   const handleSendCode = () => {
+    if (!request) return;
     if (!code.trim() || code.trim().length < 4) {
       toast.error("Please enter a valid 360 Welfare code.");
       return;
     }
-    setRequest((prev) => prev ? { ...prev, status: "code_sent", code: code.trim() } : null);
-    toast.info("Code sent to restaurant! They have 1 minute to redeem.");
-    setCode("");
+    action.mutate(async () => {
+      await must(supabase.rpc("send_welfare_code", { p_id: request.id, p_code: code.trim() }));
+      toast.info("Code sent to restaurant! They have 1 minute to redeem.");
+      setCode("");
+    });
+  };
+
+  const handleCancel = () => {
+    if (!request) return;
+    action.mutate(async () => {
+      await must(supabase.rpc("cancel_welfare_request", { p_id: request.id }));
+      setSelectedRestaurantId(null);
+    });
   };
 
   const handleReset = () => {
-    setRequest(null);
+    if (latest) {
+      localStorage.setItem("welfare_dismissed", latest.id);
+      setDismissed(latest.id);
+    }
     setSelectedRestaurantId(null);
     setCode("");
   };
@@ -181,7 +169,8 @@ export default function WelfareRedemptionPage() {
             </p>
           </ScrollReveal>
           <div className="space-y-2">
-            {mockRestaurants.map((r, i) => (
+            {restaurants.length === 0 && <p className="text-sm text-muted-foreground">No restaurants have joined yet.</p>}
+            {restaurants.map((r, i) => (
               <ScrollReveal key={r.id} delay={140 + i * 40}>
                 <button
                   onClick={() => setSelectedRestaurantId(r.id)}
@@ -194,7 +183,7 @@ export default function WelfareRedemptionPage() {
                   </div>
                   <div className="flex-1 text-left min-w-0">
                     <p className="font-medium text-sm truncate">{r.name}</p>
-                    <p className="text-xs text-muted-foreground">{r.cuisine} · {r.distance}</p>
+                    <p className="text-xs text-muted-foreground">{r.cuisine} · {r.address}</p>
                   </div>
                   {selectedRestaurantId === r.id && <ArrowRight size={14} className="text-primary" />}
                 </button>
@@ -206,6 +195,7 @@ export default function WelfareRedemptionPage() {
             <ScrollReveal className="pt-4">
               <button
                 onClick={handleSendRequest}
+                disabled={action.isPending}
                 className="w-full rounded-2xl bg-primary py-3 text-sm font-semibold text-primary-foreground shadow-lg active:scale-[0.98] transition-transform flex items-center justify-center gap-2"
               >
                 <Send size={16} /> Send Redemption Request
@@ -223,14 +213,14 @@ export default function WelfareRedemptionPage() {
             <div className="rounded-2xl border border-border bg-card p-4 flex items-center gap-3">
               <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-muted">
                 <img
-                  src={mockRestaurants.find((r) => r.id === request.restaurantId)?.image}
+                  src={restaurants.find((r) => r.id === request.restaurantId)?.image}
                   alt={request.restaurantName}
                   className="h-full w-full object-cover"
                 />
               </div>
               <div>
                 <p className="font-medium text-sm">{request.restaurantName}</p>
-                <p className="text-xs text-muted-foreground capitalize">{request.tokenType} token · €{request.tokenType === "lunch" ? "4.30" : "11.80"}</p>
+                <p className="text-xs text-muted-foreground capitalize">{request.tokenType} token · €{request.amount}</p>
               </div>
             </div>
           </ScrollReveal>
@@ -278,7 +268,7 @@ export default function WelfareRedemptionPage() {
                 </div>
                 <button
                   onClick={handleSendCode}
-                  disabled={!code.trim()}
+                  disabled={!code.trim() || action.isPending}
                   className="mt-3 w-full rounded-xl bg-accent py-3 text-sm font-bold text-accent-foreground active:scale-[0.97] transition-transform disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   <Zap size={16} /> Send Code to Restaurant
@@ -322,7 +312,7 @@ export default function WelfareRedemptionPage() {
                 <CheckCircle2 size={48} className="text-accent mx-auto" />
                 <h3 className="mt-3 font-display text-lg font-bold">Token Redeemed! 🎉</h3>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  Your {request.tokenType} token (€{request.tokenType === "lunch" ? "4.30" : "11.80"}) was successfully redeemed at {request.restaurantName}.
+                  Your {request.tokenType} token (€{request.amount}) was successfully redeemed at {request.restaurantName}.
                 </p>
               </div>
             </ScrollReveal>
@@ -337,6 +327,12 @@ export default function WelfareRedemptionPage() {
                 <p className="mt-2 text-xs text-destructive">{request.failureReason}</p>
               </div>
             </ScrollReveal>
+          )}
+
+          {(request.status === "pending_restaurant" || request.status === "restaurant_approved") && (
+            <button onClick={handleCancel} disabled={action.isPending} className="mt-4 w-full text-center text-xs font-medium text-muted-foreground hover:text-destructive">
+              Cancel request
+            </button>
           )}
 
           {/* Reset button for terminal states */}

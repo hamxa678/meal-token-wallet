@@ -2,7 +2,11 @@ import { useState } from "react";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { Plus, Trash2, Edit2, Check, X } from "lucide-react";
 import { toast } from "sonner";
-import { mockMenuItems } from "@/data/mock";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { useMenu } from "@/hooks/useData";
+import { errorMessage, must } from "@/lib/platform";
 
 interface MenuItem {
   id: string;
@@ -13,7 +17,9 @@ interface MenuItem {
 }
 
 export default function MenuManagement() {
-  const [items, setItems] = useState<MenuItem[]>(mockMenuItems);
+  const { restaurant } = useAuth();
+  const queryClient = useQueryClient();
+  const { data: items = [] } = useMenu(restaurant?.id);
   const [showAdd, setShowAdd] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", price: "", description: "", category: "" });
@@ -21,24 +27,39 @@ export default function MenuManagement() {
   const categories = [...new Set(items.map((i) => i.category))];
   const inputClass = "w-full rounded-xl border border-border bg-card py-2.5 px-4 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring";
 
+  const action = useMutation({
+    mutationFn: async (run: () => Promise<void>) => run(),
+    onError: (e) => toast.error(errorMessage(e)),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["menu"] }),
+  });
+
+  const fields = () => ({
+    name: form.name.trim(),
+    price: parseFloat(form.price),
+    description: form.description.trim(),
+    category: form.category.trim(),
+  });
+  const valid = () => {
+    const f = fields();
+    if (!f.name || !(f.price > 0) || !f.category) { toast.error("Fill all required fields"); return false; }
+    return true;
+  };
+
   const handleAdd = () => {
-    if (!form.name || !form.price || !form.category) { toast.error("Fill all required fields"); return; }
-    const newItem: MenuItem = {
-      id: `m${Date.now()}`,
-      name: form.name,
-      price: parseFloat(form.price),
-      description: form.description,
-      category: form.category,
-    };
-    setItems([...items, newItem]);
-    setForm({ name: "", price: "", description: "", category: "" });
-    setShowAdd(false);
-    toast.success(`"${newItem.name}" added to menu`);
+    if (!valid()) return;
+    action.mutate(async () => {
+      await must(supabase.from("menu_items").insert({ ...fields(), restaurant_id: restaurant!.id }));
+      toast.success(`"${fields().name}" added to menu`);
+      setForm({ name: "", price: "", description: "", category: "" });
+      setShowAdd(false);
+    });
   };
 
   const handleDelete = (id: string) => {
-    setItems(items.filter((i) => i.id !== id));
-    toast.success("Item removed from menu");
+    action.mutate(async () => {
+      await must(supabase.from("menu_items").delete().eq("id", id));
+      toast.success("Item removed from menu");
+    });
   };
 
   const startEdit = (item: MenuItem) => {
@@ -47,10 +68,13 @@ export default function MenuManagement() {
   };
 
   const saveEdit = () => {
-    setItems(items.map((i) => i.id === editId ? { ...i, name: form.name, price: parseFloat(form.price), description: form.description, category: form.category } : i));
-    setEditId(null);
-    setForm({ name: "", price: "", description: "", category: "" });
-    toast.success("Item updated");
+    if (!valid()) return;
+    action.mutate(async () => {
+      await must(supabase.from("menu_items").update(fields()).eq("id", editId!));
+      setEditId(null);
+      setForm({ name: "", price: "", description: "", category: "" });
+      toast.success("Item updated");
+    });
   };
 
   return (
@@ -85,6 +109,10 @@ export default function MenuManagement() {
             </div>
           </div>
         </ScrollReveal>
+      )}
+
+      {items.length === 0 && !showAdd && (
+        <p className="px-5 py-10 text-center text-sm text-muted-foreground">Your menu is empty. Add your first item.</p>
       )}
 
       {/* Items by Category */}

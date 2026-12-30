@@ -4,10 +4,24 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { mockAdminCoupons, mockAdminRestaurants } from "@/data/adminMock";
-import type { AdminCoupon } from "@/data/adminMock";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAdminCoupons, useAdminRestaurants } from "@/hooks/useAdminData";
+import { errorMessage, italianToday, must } from "@/lib/platform";
 
-const emptyCoupon: Omit<AdminCoupon, "id"> = {
+interface CouponForm {
+  code: string;
+  description: string;
+  discountPercent: number;
+  applicableTo: "all" | "specific";
+  restaurantIds: string[];
+  validFrom: string;
+  validUntil: string;
+  maxUsage: number | null;
+  status: "active" | "disabled";
+}
+
+const emptyCoupon: CouponForm = {
   code: "",
   description: "",
   discountPercent: 10,
@@ -15,22 +29,39 @@ const emptyCoupon: Omit<AdminCoupon, "id"> = {
   restaurantIds: [],
   validFrom: "",
   validUntil: "",
-  usageCount: 0,
   maxUsage: 100,
   status: "active",
 };
 
 export default function AdminCoupons() {
-  const [coupons, setCoupons] = useState<AdminCoupon[]>(mockAdminCoupons);
+  const queryClient = useQueryClient();
+  const { data: rows = [] } = useAdminCoupons();
+  const { data: restaurants = [] } = useAdminRestaurants();
+  const coupons = rows.map((c) => ({
+    id: c.id,
+    code: c.code,
+    description: c.description,
+    discountPercent: c.discount_percent,
+    applicableTo: c.applicable_to as CouponForm["applicableTo"],
+    restaurantIds: c.restaurant_ids,
+    validFrom: c.valid_from ?? "",
+    validUntil: c.valid_until ?? "",
+    usageCount: c.usage_count,
+    maxUsage: c.max_usage,
+    status: c.status as CouponForm["status"],
+    shownStatus: c.status === "active" && c.valid_until && c.valid_until < italianToday() ? "expired" : c.status,
+  }));
+  type Coupon = (typeof coupons)[number];
+
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyCoupon);
 
   const resetForm = () => { setForm({ ...emptyCoupon }); setEditingId(null); setShowForm(false); };
 
-  const startEdit = (c: AdminCoupon) => {
+  const startEdit = (c: Coupon) => {
     setEditingId(c.id);
-    setForm({ code: c.code, description: c.description, discountPercent: c.discountPercent, applicableTo: c.applicableTo, restaurantIds: [...c.restaurantIds], validFrom: c.validFrom, validUntil: c.validUntil, usageCount: c.usageCount, maxUsage: c.maxUsage, status: c.status });
+    setForm({ code: c.code, description: c.description, discountPercent: c.discountPercent, applicableTo: c.applicableTo, restaurantIds: [...c.restaurantIds], validFrom: c.validFrom, validUntil: c.validUntil, maxUsage: c.maxUsage, status: c.status });
     setShowForm(true);
   };
 
@@ -38,20 +69,35 @@ export default function AdminCoupons() {
     if (!form.code.trim() || !form.description.trim()) { toast.error("Code and description required"); return; }
     if (form.discountPercent < 1 || form.discountPercent > 100) { toast.error("Discount must be 1-100%"); return; }
 
-    if (editingId) {
-      setCoupons(coupons.map((c) => c.id === editingId ? { ...c, ...form } : c));
-      toast.success("Coupon updated");
-    } else {
-      setCoupons([{ id: `c-${Date.now()}`, ...form }, ...coupons]);
-      toast.success("Coupon created");
-    }
-    resetForm();
+    const values = {
+      code: form.code.trim().toUpperCase(),
+      description: form.description.trim(),
+      discount_percent: Math.round(form.discountPercent),
+      applicable_to: form.applicableTo,
+      restaurant_ids: form.restaurantIds,
+      valid_from: form.validFrom || null,
+      valid_until: form.validUntil || null,
+      max_usage: form.maxUsage || null,
+      status: form.status,
+    };
+    action.mutate(async () => {
+      await must(editingId ? supabase.from("coupons").update(values).eq("id", editingId) : supabase.from("coupons").insert(values));
+      toast.success(editingId ? "Coupon updated" : "Coupon created");
+      resetForm();
+    });
   };
 
-  const deleteCoupon = (id: string) => {
-    setCoupons(coupons.filter((c) => c.id !== id));
-    toast.success("Coupon deleted");
-  };
+  const action = useMutation({
+    mutationFn: async (run: () => Promise<void>) => run(),
+    onError: (e) => toast.error(errorMessage(e)),
+    onSettled: () => queryClient.invalidateQueries(),
+  });
+
+  const deleteCoupon = (id: string) =>
+    action.mutate(async () => {
+      await must(supabase.from("coupons").delete().eq("id", id));
+      toast.success("Coupon deleted");
+    });
 
   const toggleRestaurant = (rId: string) => {
     setForm((f) => ({
@@ -92,10 +138,10 @@ export default function AdminCoupons() {
             </div>
             <div><label className="text-xs text-muted-foreground mb-1 block">Description</label><Input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Describe this promotion..." className="rounded-xl" /></div>
             <div className="grid grid-cols-2 gap-3">
-              <div><label className="text-xs text-muted-foreground mb-1 block">Valid From</label><Input value={form.validFrom} onChange={(e) => setForm({ ...form, validFrom: e.target.value })} placeholder="e.g. Apr 1, 2026" className="rounded-xl" /></div>
-              <div><label className="text-xs text-muted-foreground mb-1 block">Valid Until</label><Input value={form.validUntil} onChange={(e) => setForm({ ...form, validUntil: e.target.value })} placeholder="e.g. Jun 30, 2026" className="rounded-xl" /></div>
+              <div><label className="text-xs text-muted-foreground mb-1 block">Valid From</label><Input type="date" value={form.validFrom} onChange={(e) => setForm({ ...form, validFrom: e.target.value })} className="rounded-xl" /></div>
+              <div><label className="text-xs text-muted-foreground mb-1 block">Valid Until</label><Input type="date" value={form.validUntil} onChange={(e) => setForm({ ...form, validUntil: e.target.value })} className="rounded-xl" /></div>
             </div>
-            <div><label className="text-xs text-muted-foreground mb-1 block">Max Usage</label><Input type="number" min={1} value={form.maxUsage} onChange={(e) => setForm({ ...form, maxUsage: Number(e.target.value) })} className="rounded-xl" /></div>
+            <div><label className="text-xs text-muted-foreground mb-1 block">Max Usage</label><Input type="number" min={1} value={form.maxUsage ?? ""} placeholder="No limit" onChange={(e) => setForm({ ...form, maxUsage: e.target.value ? Number(e.target.value) : null })} className="rounded-xl" /></div>
 
             {/* Applicable To */}
             <div>
@@ -110,7 +156,7 @@ export default function AdminCoupons() {
               <div className="space-y-2">
                 <p className="text-xs text-muted-foreground">Select restaurants:</p>
                 <div className="flex flex-wrap gap-2">
-                  {mockAdminRestaurants.map((r) => (
+                  {restaurants.map((r) => (
                     <button
                       key={r.id}
                       onClick={() => toggleRestaurant(r.id)}
@@ -141,12 +187,18 @@ export default function AdminCoupons() {
                   <div>
                     <div className="flex items-center gap-2">
                       <p className="text-sm font-bold font-mono">{c.code}</p>
-                      <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${statusColors[c.status]}`}>{c.status}</span>
+                      <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${statusColors[c.shownStatus]}`}>{c.shownStatus}</span>
                     </div>
                     <p className="text-xs text-muted-foreground">{c.description}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => action.mutate(async () => { await must(supabase.from("coupons").update({ status: c.status === "active" ? "disabled" : "active" }).eq("id", c.id)); })}
+                    className="rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-secondary"
+                  >
+                    {c.status === "active" ? "Disable" : "Enable"}
+                  </button>
                   <button onClick={() => startEdit(c)} className="p-1.5 rounded-lg hover:bg-secondary transition-colors"><Edit2 size={14} /></button>
                   <button onClick={() => deleteCoupon(c.id)} className="p-1.5 rounded-lg hover:bg-secondary transition-colors text-destructive"><Trash2 size={14} /></button>
                 </div>
@@ -157,7 +209,7 @@ export default function AdminCoupons() {
                   <p className="text-[10px] text-muted-foreground">Discount</p>
                 </div>
                 <div className="text-center">
-                  <p className="text-xs font-semibold">{c.usageCount}/{c.maxUsage}</p>
+                  <p className="text-xs font-semibold">{c.usageCount}/{c.maxUsage ?? "∞"}</p>
                   <p className="text-[10px] text-muted-foreground">Used</p>
                 </div>
                 <div className="text-center">
@@ -165,7 +217,7 @@ export default function AdminCoupons() {
                   <p className="text-[10px] text-muted-foreground">Scope</p>
                 </div>
                 <div className="text-center">
-                  <p className="text-xs font-semibold">{c.validUntil}</p>
+                  <p className="text-xs font-semibold">{c.validUntil || "Never"}</p>
                   <p className="text-[10px] text-muted-foreground">Expires</p>
                 </div>
               </div>
@@ -174,7 +226,7 @@ export default function AdminCoupons() {
                   <p className="text-[10px] text-muted-foreground mb-1">Applicable to:</p>
                   <div className="flex flex-wrap gap-1">
                     {c.restaurantIds.map((rId) => {
-                      const r = mockAdminRestaurants.find((r) => r.id === rId);
+                      const r = restaurants.find((r) => r.id === rId);
                       return r ? <span key={rId} className="text-[10px] bg-secondary px-2 py-0.5 rounded-full">{r.name}</span> : null;
                     })}
                   </div>

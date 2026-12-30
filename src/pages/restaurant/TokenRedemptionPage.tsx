@@ -2,18 +2,24 @@ import { useState, useMemo, useCallback } from "react";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { CheckCircle2, XCircle, Zap, Plus, X, Pencil, Search } from "lucide-react";
 import { toast } from "sonner";
-import { mockTokenRedemptions, mockStudentCards } from "@/data/restaurantMock";
-import type { TokenRedemption } from "@/data/restaurantMock";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useRedemptions, useRestaurantStudents, useSettings } from "@/hooks/useData";
+import { errorMessage, italianToday, must } from "@/lib/platform";
 import { Input } from "@/components/ui/input";
 import { useCameraScanner, CameraScannerDialog, CameraButton } from "@/components/CameraScanner";
 
-const TOKEN_DEFAULTS: Record<"lunch" | "dinner", number> = {
-  lunch: 4.3,
-  dinner: 11.8,
-};
+type TokenRedemption = NonNullable<ReturnType<typeof useRedemptions>["data"]>[number];
 
 export default function TokenRedemptionPage() {
-  const [redemptions, setRedemptions] = useState<TokenRedemption[]>(mockTokenRedemptions);
+  const queryClient = useQueryClient();
+  const { data: redemptions = [] } = useRedemptions();
+  const { data: students = [] } = useRestaurantStudents();
+  const { data: settings } = useSettings();
+  const TOKEN_DEFAULTS = {
+    lunch: Number(settings?.lunch_token_price ?? 4.3),
+    dinner: Number(settings?.dinner_token_price ?? 11.8),
+  };
   const [filter, setFilter] = useState<"all" | "success" | "failed">("all");
   const [showRedeemForm, setShowRedeemForm] = useState(false);
 
@@ -21,7 +27,8 @@ export default function TokenRedemptionPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [redeemTokenType, setRedeemTokenType] = useState<"lunch" | "dinner">("lunch");
-  const [redeemAmount, setRedeemAmount] = useState(String(TOKEN_DEFAULTS.lunch));
+  // null means "use the default price for this token".
+  const [typedAmount, setRedeemAmount] = useState<string | null>(null);
   const [redeemStatus, setRedeemStatus] = useState<"success" | "failed">("success");
   const [redeemMessage, setRedeemMessage] = useState("");
   const [showSearchResults, setShowSearchResults] = useState(false);
@@ -41,37 +48,49 @@ export default function TokenRedemptionPage() {
   const filtered = filter === "all" ? redemptions : redemptions.filter((r) => r.status === filter);
   const successCount = redemptions.filter((r) => r.status === "success").length;
   const failedCount = redemptions.filter((r) => r.status === "failed").length;
+  const redeemAmount = typedAmount ?? String(TOKEN_DEFAULTS[redeemTokenType]);
   const totalRedeemed = redemptions.filter((r) => r.status === "success").reduce((s, r) => s + r.amount, 0);
 
   const matchedStudents = useMemo(() => {
     if (!searchQuery.trim()) return [];
     const q = searchQuery.toLowerCase();
-    return mockStudentCards.filter(
+    return students.filter(
       (c) =>
-        c.studentName.toLowerCase().includes(q) ||
-        c.studentId.toLowerCase().includes(q)
+        c.cardActive &&
+        (c.studentName.toLowerCase().includes(q) || c.studentId.toLowerCase().includes(q))
     );
-  }, [searchQuery]);
+  }, [searchQuery, students]);
 
   const selectedStudent = selectedStudentId
-    ? mockStudentCards.find((c) => c.studentId === selectedStudentId)
+    ? students.find((c) => c.id === selectedStudentId)
     : null;
 
-  const retryRedemption = (id: string) => {
-    setRedemptions(redemptions.map((r) => r.id === id ? { ...r, status: "success" as const, failureReason: undefined } : r));
-    toast.success("Token redeemed successfully on retry");
+  const save = useMutation({
+    mutationFn: (v: { id?: string; student: string; type: string; amount: number; success: boolean; reason?: string }) =>
+      must(supabase.rpc("log_redemption", {
+        p_id: v.id ?? (null as unknown as string), p_student: v.student, p_type: v.type, p_amount: v.amount, p_success: v.success, p_reason: v.reason,
+      })),
+    onError: (e) => toast.error(errorMessage(e)),
+    onSettled: () => queryClient.invalidateQueries(),
+  });
+
+  const retryRedemption = (r: TokenRedemption) => {
+    save.mutate(
+      { id: r.id, student: r.studentUuid, type: r.tokenType, amount: r.amount, success: true },
+      { onSuccess: () => toast.success("Token redeemed successfully on retry") },
+    );
   };
 
   const handleTokenTypeChange = (type: "lunch" | "dinner") => {
     setRedeemTokenType(type);
-    setRedeemAmount(String(TOKEN_DEFAULTS[type]));
+    setRedeemAmount(null);
   };
 
   const resetForm = () => {
     setSearchQuery("");
     setSelectedStudentId(null);
     setRedeemTokenType("lunch");
-    setRedeemAmount(String(TOKEN_DEFAULTS.lunch));
+    setRedeemAmount(null);
     setRedeemStatus("success");
     setRedeemMessage("");
     setShowSearchResults(false);
@@ -89,43 +108,29 @@ export default function TokenRedemptionPage() {
       return;
     }
 
-    if (editingId) {
-      setRedemptions(redemptions.map((r) =>
-        r.id === editingId
-          ? {
-              ...r,
-              studentName: selectedStudent.studentName,
-              tokenType: redeemTokenType,
-              amount: amt,
-              status: redeemStatus,
-              failureReason: redeemStatus === "failed" && redeemMessage.trim() ? redeemMessage.trim() : undefined,
-            }
-          : r
-      ));
-      toast.success("Redemption updated successfully");
-    } else {
-      const newRedemption: TokenRedemption = {
-        id: `tr-${Date.now()}`,
-        studentName: selectedStudent.studentName,
-        tokenType: redeemTokenType,
+    save.mutate(
+      {
+        id: editingId ?? undefined,
+        student: selectedStudent.id,
+        type: redeemTokenType,
         amount: amt,
-        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        status: redeemStatus,
-        failureReason: redeemStatus === "failed" && redeemMessage.trim() ? redeemMessage.trim() : undefined,
-      };
-      setRedemptions([newRedemption, ...redemptions]);
-      toast.success(redeemStatus === "success" ? "Token redeemed successfully" : "Redemption logged as failed");
-    }
-
-    resetForm();
-    setShowRedeemForm(false);
+        success: redeemStatus === "success",
+        reason: redeemStatus === "failed" ? redeemMessage.trim() || undefined : undefined,
+      },
+      {
+        onSuccess: () => {
+          toast.success(editingId ? "Redemption updated successfully" : redeemStatus === "success" ? "Token redeemed successfully" : "Redemption logged as failed");
+          resetForm();
+          setShowRedeemForm(false);
+        },
+      },
+    );
   };
 
   const startEdit = (r: TokenRedemption) => {
-    const student = mockStudentCards.find((c) => c.studentName === r.studentName);
     setEditingId(r.id);
     setSearchQuery(r.studentName);
-    setSelectedStudentId(student?.studentId ?? null);
+    setSelectedStudentId(r.studentUuid);
     setRedeemTokenType(r.tokenType);
     setRedeemAmount(String(r.amount));
     setRedeemStatus(r.status);
@@ -195,9 +200,9 @@ export default function TokenRedemptionPage() {
                   ) : (
                     matchedStudents.map((s) => (
                       <button
-                        key={s.studentId}
+                        key={s.id}
                         onClick={() => {
-                          setSelectedStudentId(s.studentId);
+                          setSelectedStudentId(s.id);
                           setSearchQuery(s.studentName);
                           setShowSearchResults(false);
                         }}
@@ -275,7 +280,7 @@ export default function TokenRedemptionPage() {
 
             <button
               onClick={handleRedeem}
-              disabled={!selectedStudent}
+              disabled={!selectedStudent || save.isPending}
               className="w-full rounded-xl bg-accent py-3 text-sm font-bold text-accent-foreground active:scale-[0.97] transition-transform disabled:opacity-50"
             >
               {editingId ? "Update Redemption" : "Log Redemption"}
@@ -330,7 +335,7 @@ export default function TokenRedemptionPage() {
                     <XCircle size={16} className="text-destructive" />
                   )}
                   <div>
-                    <p className="text-sm font-medium">{r.studentName}</p>
+                    <p className="text-sm font-medium">{r.studentName} <span className="text-xs font-normal text-muted-foreground">{r.studentId}</span></p>
                     <p className="text-xs text-muted-foreground">{r.tokenType} token · {r.time}</p>
                   </div>
                 </div>
@@ -345,12 +350,14 @@ export default function TokenRedemptionPage() {
                   </button>
                 </div>
               </div>
-              {r.failureReason && (
+              {r.status === "failed" && (
                 <div className="mt-2 rounded-lg bg-destructive/5 p-2">
-                  <p className="text-xs text-destructive">{r.failureReason}</p>
-                  <button onClick={() => retryRedemption(r.id)} className="mt-1.5 flex items-center gap-1 text-xs font-semibold text-primary active:scale-95 transition-transform">
-                    <Zap size={12} /> Retry Redemption
-                  </button>
+                  <p className="text-xs text-destructive">{r.failureReason ?? "No reason given"}</p>
+                  {r.tokenDate === italianToday() && (
+                    <button onClick={() => retryRedemption(r)} disabled={save.isPending} className="mt-1.5 flex items-center gap-1 text-xs font-semibold text-primary active:scale-95 transition-transform">
+                      <Zap size={12} /> Retry Redemption
+                    </button>
+                  )}
                 </div>
               )}
             </div>

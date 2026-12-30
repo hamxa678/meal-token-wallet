@@ -1,18 +1,18 @@
 import { useState } from "react";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { RestaurantCard } from "@/components/RestaurantCard";
-import { mockRestaurants } from "@/data/mock";
+import { useRestaurants } from "@/hooks/useData";
 import { Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-
-const cuisines = ["All", "Italian", "Turkish", "Japanese", "American", "Indian"];
 
 export default function Restaurants() {
   const [search, setSearch] = useState("");
   const [activeCuisine, setActiveCuisine] = useState("All");
   const navigate = useNavigate();
 
-  const filtered = mockRestaurants.filter((r) => {
+  const { data: restaurants = [], isPending, isError } = useRestaurants();
+  const cuisines = ["All", ...new Set(restaurants.map((r) => r.cuisine))];
+  const filtered = restaurants.filter((r) => {
     const matchSearch = r.name.toLowerCase().includes(search.toLowerCase());
     const matchCuisine = activeCuisine === "All" || r.cuisine === activeCuisine;
     return matchSearch && matchCuisine;
@@ -68,7 +68,9 @@ export default function Restaurants() {
         ))}
         {filtered.length === 0 && (
           <ScrollReveal className="col-span-2 py-12 text-center text-muted-foreground">
-            <p>No restaurants found. Try a different search.</p>
+            <p>
+              {isPending ? "Loading…" : isError ? "Couldn't load restaurants." : restaurants.length === 0 ? "No restaurants have joined yet." : "No restaurants found. Try a different search."}
+            </p>
           </ScrollReveal>
         )}
       </div>

@@ -1,17 +1,22 @@
 import { Store, GraduationCap, ArrowLeftRight, Ticket, TrendingUp, AlertTriangle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { mockAdminRestaurants, mockAdminStudents, mockAdminTransactions, mockAdminCoupons } from "@/data/adminMock";
+import { useAdminCoupons, useAdminRestaurants, useAdminStudents, useAdminTransactions } from "@/hooks/useAdminData";
+import { italianToday } from "@/lib/platform";
 import { useNavigate } from "react-router-dom";
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
+  const { data: restaurants = [] } = useAdminRestaurants();
+  const { data: students = [] } = useAdminStudents();
+  const { data: transactions = [] } = useAdminTransactions();
+  const { data: coupons = [] } = useAdminCoupons();
 
-  const activeRestaurants = mockAdminRestaurants.filter((r) => r.status === "active").length;
-  const pendingRestaurants = mockAdminRestaurants.filter((r) => r.status === "pending").length;
-  const activeStudents = mockAdminStudents.filter((s) => s.status === "active").length;
-  const totalRevenue = mockAdminRestaurants.reduce((s, r) => s + r.totalRevenue, 0);
-  const failedTx = mockAdminTransactions.filter((t) => t.status === "failed").length;
-  const activeCoupons = mockAdminCoupons.filter((c) => c.status === "active").length;
+  const activeRestaurants = restaurants.filter((r) => r.status === "active").length;
+  const pendingRestaurants = restaurants.filter((r) => r.status === "pending").length;
+  const activeStudents = students.filter((s) => s.status === "active").length;
+  const totalRevenue = restaurants.reduce((s, r) => s + r.totalRevenue, 0);
+  const failedTx = transactions.filter((t) => t.status === "failed").length;
+  const activeCoupons = coupons.filter((c) => c.status === "active" && (!c.valid_until || c.valid_until >= italianToday())).length;
 
   const stats = [
     { label: "Active Restaurants", value: activeRestaurants, icon: Store, color: "text-accent", onClick: () => navigate("/admin/restaurants") },
@@ -58,7 +63,7 @@ export default function AdminDashboard() {
         </CardHeader>
         <CardContent>
           <div className="space-y-3">
-            {mockAdminTransactions.slice(0, 5).map((tx) => (
+            {transactions.slice(0, 5).map((tx) => (
               <div key={tx.id} className="flex items-center justify-between py-2 border-b border-border last:border-0">
                 <div className="flex items-center gap-3">
                   <div className={`w-2 h-2 rounded-full ${tx.status === "completed" ? "bg-accent" : tx.status === "failed" ? "bg-destructive" : "bg-primary"}`} />
@@ -85,11 +90,11 @@ export default function AdminDashboard() {
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              {mockAdminRestaurants.slice(0, 4).map((r) => (
+              {restaurants.slice(0, 4).map((r) => (
                 <div key={r.id} className="flex items-center justify-between py-2 border-b border-border last:border-0">
                   <div>
                     <p className="text-sm font-medium">{r.name}</p>
-                    <p className="text-xs text-muted-foreground">{r.cuisine} · {r.address}</p>
+                    <p className="text-xs text-muted-foreground">{r.cuisine} · {r.address}, {r.city}</p>
                   </div>
                   <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${r.status === "active" ? "bg-accent/10 text-accent" : r.status === "suspended" ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary"}`}>
                     {r.status}
@@ -106,7 +111,7 @@ export default function AdminDashboard() {
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              {mockAdminStudents.slice(0, 4).map((s) => (
+              {students.slice(0, 4).map((s) => (
                 <div key={s.id} className="flex items-center justify-between py-2 border-b border-border last:border-0">
                   <div>
                     <p className="text-sm font-medium">{s.name}</p>

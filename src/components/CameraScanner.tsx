@@ -2,13 +2,18 @@ import { useState, useRef, useCallback } from "react";
 import { Camera, ScanLine } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { mockStudentCards } from "@/data/restaurantMock";
+import { useRestaurantStudents } from "@/hooks/useData";
+import { errorMessage, scanCard } from "@/lib/platform";
 
 interface CameraScannerProps {
   onScan: (studentId: string, studentName: string) => void;
 }
 
+const clean = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/** `onScan` receives the matched student's account id and name. */
 export function useCameraScanner({ onScan }: CameraScannerProps) {
+  const { data: students = [] } = useRestaurantStudents();
   const [showCamera, setShowCamera] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
@@ -42,22 +47,34 @@ export function useCameraScanner({ onScan }: CameraScannerProps) {
     setScanning(false);
   }, []);
 
-  const captureAndScan = useCallback(() => {
+  const captureAndScan = useCallback(async () => {
     if (!videoRef.current || !canvasRef.current) return;
     setScanning(true);
     const video = videoRef.current;
     const canvas = canvasRef.current;
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    canvas.getContext("2d")?.drawImage(video, 0, 0);
+    const scale = Math.min(1, 1280 / video.videoWidth);
+    canvas.width = video.videoWidth * scale;
+    canvas.height = video.videoHeight * scale;
+    canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-    setTimeout(() => {
-      const randomStudent = mockStudentCards[Math.floor(Math.random() * mockStudentCards.length)];
-      onScan(randomStudent.studentId, randomStudent.studentName);
-      toast.success(`Card scanned: ${randomStudent.studentName} (${randomStudent.studentId})`);
-      stopCamera();
-    }, 1500);
-  }, [stopCamera, onScan]);
+    try {
+      const card = await scanCard(canvas.toDataURL("image/jpeg", 0.85));
+      const byId = students.find((s) => card.student_id && clean(s.studentId) === clean(card.student_id));
+      const byName = students.filter((s) => card.name && clean(s.studentName) === clean(card.name));
+      const match = byId ?? (byName.length === 1 ? byName[0] : undefined);
+      if (match) {
+        onScan(match.id, match.studentName);
+        toast.success(`Card scanned: ${match.studentName} (${match.studentId})`);
+      } else if (card.name || card.student_id) {
+        toast.error(`No student of yours matches ${[card.name, card.student_id].filter(Boolean).join(" · ")}`);
+      } else {
+        toast.error("Couldn't read the card. Try again with better light.");
+      }
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+    stopCamera();
+  }, [stopCamera, onScan, students]);
 
   return { showCamera, scanning, cameraReady, videoRef, canvasRef, startCamera, stopCamera, captureAndScan };
 }

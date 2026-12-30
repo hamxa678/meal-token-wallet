@@ -2,60 +2,25 @@ import { useState } from "react";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { Clock, ChefHat, CheckCircle2, Package, Truck, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
-import { mockRestaurantOrders } from "@/data/restaurantMock";
-import type { RestaurantOrder } from "@/data/restaurantMock";
-
-// Add some mock orders with buddy delivery
-const ordersWithBuddy: RestaurantOrder[] = [
-  ...mockRestaurantOrders,
-  {
-    id: "ro5",
-    studentName: "Marco De Luca",
-    items: [{ name: "Margherita Pizza", qty: 2, price: 4.5 }, { name: "Coca Cola", qty: 2, price: 2 }],
-    total: 13,
-    status: "new",
-    time: "13:10",
-    paymentMethod: "credit",
-    buddyDelivery: {
-      buddyName: "Luca P.",
-      verificationCode: "X7K2M9",
-      verified: false,
-      deliveryTip: 2.5,
-    },
-  },
-];
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useRestaurantOrders } from "@/hooks/useData";
+import { errorMessage, must } from "@/lib/platform";
 
 export default function OrderManagement() {
-  const [orders, setOrders] = useState<RestaurantOrder[]>(ordersWithBuddy);
+  const queryClient = useQueryClient();
+  const { data: orders = [] } = useRestaurantOrders();
   const [filter, setFilter] = useState<"all" | "new" | "preparing" | "ready" | "completed">("all");
 
   const filtered = filter === "all" ? orders : orders.filter((o) => o.status === filter);
 
-  const advanceStatus = (id: string) => {
-    const order = orders.find((o) => o.id === id);
-    if (!order) return;
-
-    // If buddy delivery and status is "ready", must manually confirm handover
-    if (order.buddyDelivery && order.status === "ready" && !order.buddyDelivery.verified) {
-      // Mark as verified (restaurant confirmed code match visually)
-      setOrders(orders.map((o) =>
-        o.id === id ? { ...o, buddyDelivery: { ...o.buddyDelivery!, verified: true } } : o
-      ));
-      toast.success(`Buddy "${order.buddyDelivery.buddyName}" verified — handing over order.`);
-      return;
-    }
-
-    const next: Record<string, RestaurantOrder["status"]> = { new: "preparing", preparing: "ready", ready: "completed" };
-    setOrders(orders.map((o) => {
-      if (o.id !== id) return o;
-      const nextStatus = next[o.status];
-      if (nextStatus) {
-        toast.success(`Order moved to "${nextStatus}"`);
-        return { ...o, status: nextStatus };
-      }
-      return o;
-    }));
-  };
+  const advance = useMutation({
+    mutationFn: async (id: string) => must(supabase.rpc("advance_order", { p_id: id })),
+    onSuccess: (status) => toast.success(`Order moved to "${status}"`),
+    onError: (e) => toast.error(errorMessage(e)),
+    onSettled: () => queryClient.invalidateQueries(),
+  });
+  const advanceStatus = (id: string) => advance.mutate(id);
 
   const statusConfig: Record<string, { icon: typeof Clock; color: string; bg: string; label: string }> = {
     new: { icon: Clock, color: "text-primary", bg: "bg-primary/10", label: "New" },
@@ -88,6 +53,7 @@ export default function OrderManagement() {
 
       {/* Orders */}
       <div className="px-5 mt-4 space-y-3">
+        {filtered.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">No orders here yet.</p>}
         {filtered.map((order, i) => {
           const cfg = statusConfig[order.status];
           const Icon = cfg.icon;
@@ -163,6 +129,7 @@ export default function OrderManagement() {
                 {order.status !== "completed" && (
                   <button
                     onClick={() => advanceStatus(order.id)}
+                    disabled={advance.isPending}
                     className="mt-3 w-full rounded-xl py-2.5 text-xs font-semibold active:scale-[0.97] transition-transform bg-accent text-accent-foreground"
                   >
                     {order.buddyDelivery && order.status === "ready" && !order.buddyDelivery.verified

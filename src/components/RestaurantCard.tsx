@@ -1,14 +1,9 @@
-import { Star, Clock } from "lucide-react";
-
 export interface RestaurantData {
   id: string;
   name: string;
   cuisine: string;
-  rating: number;
-  distance: string;
-  deliveryTime: string;
   image: string;
-  priceRange: string;
+  address?: string;
 }
 
 export function RestaurantCard({ restaurant, onClick }: { restaurant: RestaurantData; onClick?: () => void }) {
@@ -28,17 +23,10 @@ export function RestaurantCard({ restaurant, onClick }: { restaurant: Restaurant
         <div className="flex items-start justify-between gap-2">
           <div>
             <h3 className="font-semibold leading-snug">{restaurant.name}</h3>
-            <p className="mt-0.5 text-sm text-muted-foreground">{restaurant.cuisine} · {restaurant.priceRange}</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">{restaurant.cuisine}</p>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full bg-token-active/10 px-2 py-0.5 text-xs font-semibold text-token-active">
-            <Star size={12} fill="currentColor" />
-            {restaurant.rating}
-          </span>
         </div>
-        <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1"><Clock size={12} /> {restaurant.deliveryTime}</span>
-          <span>{restaurant.distance}</span>
-        </div>
+        {restaurant.address && <p className="mt-2 truncate text-xs text-muted-foreground">{restaurant.address}</p>}
       </div>
     </button>
   );

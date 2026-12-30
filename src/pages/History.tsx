@@ -1,6 +1,6 @@
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { TransactionRow } from "@/components/TransactionRow";
-import { mockTransactions } from "@/data/mock";
+import { useWallet } from "@/hooks/useData";
 import { useState } from "react";
 
 const filters = ["All", "Orders", "Tokens", "Gifts"];
@@ -8,7 +8,9 @@ const filters = ["All", "Orders", "Tokens", "Gifts"];
 export default function History() {
   const [active, setActive] = useState("All");
 
-  const filtered = mockTransactions.filter((tx) => {
+  const { activity } = useWallet();
+
+  const filtered = activity.filter((tx) => {
     if (active === "All") return true;
     if (active === "Orders") return tx.type === "order";
     if (active === "Tokens") return tx.type === "token_credit";

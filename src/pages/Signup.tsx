@@ -3,6 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { Eye, EyeOff, GraduationCap, Store } from "lucide-react";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 
 type Role = "student" | "restaurant";
 
@@ -31,7 +32,10 @@ export default function Signup() {
   const updateRest = (field: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setRestForm((prev) => ({ ...prev, [field]: e.target.value }));
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [busy, setBusy] = useState(false);
+  const [confirmEmail, setConfirmEmail] = useState<string | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const form = role === "student" ? studentForm : restForm;
     if (form.password !== form.confirmPassword) {
@@ -42,32 +46,52 @@ export default function Signup() {
       toast.error("Password must be at least 6 characters");
       return;
     }
-    if (role === "student") {
-      localStorage.setItem("stu_user", JSON.stringify({
-        name: `${studentForm.firstName} ${studentForm.lastName}`,
-        email: studentForm.email,
-        university: studentForm.universityName,
-        studentId: studentForm.studentId,
-        role: "student",
-      }));
-      localStorage.setItem("stu_logged_in", "true");
-      toast.success("Student account created!");
-      navigate("/");
-    } else {
-      localStorage.setItem("rest_user", JSON.stringify({
-        name: restForm.restaurantName,
-        owner: restForm.ownerName,
-        email: restForm.email,
-        address: restForm.address,
-        city: restForm.city,
-        cuisineType: restForm.cuisineType,
-        role: "restaurant",
-      }));
-      localStorage.setItem("rest_logged_in", "true");
-      toast.success("Restaurant account created!");
-      navigate("/r/dashboard");
+    const details =
+      role === "student"
+        ? {
+            first_name: studentForm.firstName, last_name: studentForm.lastName, phone: studentForm.phone,
+            date_of_birth: studentForm.dateOfBirth, university: studentForm.universityName,
+            student_code: studentForm.studentId, course: studentForm.course, year_of_study: studentForm.yearOfStudy,
+          }
+        : {
+            restaurant_name: restForm.restaurantName, owner_name: restForm.ownerName, phone: restForm.phone,
+            address: restForm.address, city: restForm.city, cuisine: restForm.cuisineType,
+            seating_capacity: restForm.seatingCapacity, vat_number: restForm.vatNumber,
+          };
+    setBusy(true);
+    const { data, error } = await supabase.auth.signUp({
+      email: form.email,
+      password: form.password,
+      options: { emailRedirectTo: window.location.origin, data: { account_type: role, ...details } },
+    });
+    setBusy(false);
+    if (error) {
+      toast.error(
+        /database error/i.test(error.message) && role === "student"
+          ? "Couldn't create the account. This student ID may already be registered."
+          : error.message,
+      );
+      return;
     }
+    if (!data.session) {
+      setConfirmEmail(form.email);
+      return;
+    }
+    toast.success(role === "student" ? "Student account created!" : "Restaurant account created!");
+    navigate(role === "student" ? "/" : "/r/dashboard");
   };
+
+  if (confirmEmail) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 px-6 text-center">
+        <h1 className="font-display text-2xl font-bold tracking-tight">Check your email</h1>
+        <p className="text-sm text-muted-foreground">
+          We sent a confirmation link to <span className="font-semibold text-foreground">{confirmEmail}</span>. Open it, then log in.
+        </p>
+        <Link to="/login" className="font-medium text-primary hover:underline">Go to log in</Link>
+      </div>
+    );
+  }
 
   const inputClass = "w-full rounded-xl border border-border bg-card py-2.5 px-4 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring";
 
@@ -205,6 +229,7 @@ export default function Signup() {
           <ScrollReveal delay={300}>
             <button
               type="submit"
+              disabled={busy}
               className={`w-full rounded-2xl py-3 text-sm font-semibold text-primary-foreground shadow-lg active:scale-[0.98] transition-transform ${role === "student" ? "bg-primary" : "bg-accent"}`}
             >
               {role === "student" ? "Create Student Account" : "Register Restaurant"}

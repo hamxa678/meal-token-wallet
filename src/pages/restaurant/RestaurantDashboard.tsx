@@ -2,21 +2,31 @@ import { useNavigate } from "react-router-dom";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { Store, LogOut, CreditCard, Users, TrendingUp, AlertTriangle, Crown } from "lucide-react";
 import { toast } from "sonner";
-import { mockStudentCards, mockRestaurantOrders, mockTokenRedemptions, mockCardRequests } from "@/data/restaurantMock";
+import { useAuth } from "@/hooks/useAuth";
+import { useCardRequests, useRedemptions, useRestaurantOrders, useRestaurantStudents } from "@/hooks/useData";
+import { Announcement } from "@/components/Announcement";
+import { initials, italianToday } from "@/lib/platform";
 
 export default function RestaurantDashboard() {
   const navigate = useNavigate();
-  const restUser = JSON.parse(localStorage.getItem("rest_user") || '{"name":"My Restaurant"}');
+  const { restaurant, signOut } = useAuth();
+  const { data: students = [] } = useRestaurantStudents();
+  const { data: orders = [] } = useRestaurantOrders();
+  const { data: redemptions = [] } = useRedemptions();
+  const { requests } = useCardRequests();
 
-  const totalCredit = mockStudentCards.reduce((s, c) => s + c.creditBalance, 0);
-  const totalTokens = mockStudentCards.reduce((s, c) => s + c.tokenBalance, 0);
-  const activeCards = mockStudentCards.filter((c) => c.status === "active").length;
-  const pendingRequests = mockCardRequests.filter((r) => r.status === "pending").length;
-  const activeOrders = mockRestaurantOrders.filter((o) => o.status !== "completed").length;
-  const failedRedemptions = mockTokenRedemptions.filter((t) => t.status === "failed").length;
+  const cards = students.filter((s) => s.cardActive);
+  const totalCredit = students.reduce((s, c) => s + c.creditBalance, 0);
+  const todayTokens = redemptions
+    .filter((t) => t.status === "success" && t.tokenDate === italianToday())
+    .reduce((s, t) => s + t.amount, 0);
+  const activeCards = cards.length;
+  const pendingRequests = requests.filter((r) => r.status === "pending").length;
+  const activeOrders = orders.filter((o) => o.status !== "completed").length;
+  const failedRedemptions = redemptions.filter((t) => t.status === "failed" && t.tokenDate === italianToday()).length;
 
-  const handleLogout = () => {
-    localStorage.removeItem("rest_logged_in");
+  const handleLogout = async () => {
+    await signOut();
     toast.success("Logged out");
     navigate("/login");
   };
@@ -31,8 +41,8 @@ export default function RestaurantDashboard() {
               <Store size={22} />
             </div>
             <div>
-              <h1 className="font-display text-xl font-bold tracking-tight leading-tight">{restUser.name}</h1>
-              <p className="text-xs text-muted-foreground">{restUser.address || "Restaurant Dashboard"}</p>
+              <h1 className="font-display text-xl font-bold tracking-tight leading-tight">{restaurant?.name}</h1>
+              <p className="text-xs text-muted-foreground">{restaurant?.address || "Restaurant Dashboard"}</p>
             </div>
           </div>
           <div className="flex items-center gap-1">
@@ -46,6 +56,8 @@ export default function RestaurantDashboard() {
         </div>
       </ScrollReveal>
 
+      <Announcement />
+
       {/* Stats Grid */}
       <div className="px-5 grid grid-cols-2 gap-3">
         <ScrollReveal delay={60}>
@@ -55,7 +67,7 @@ export default function RestaurantDashboard() {
               <span className="text-xs font-medium text-muted-foreground">Total Credits Held</span>
             </div>
             <p className="text-2xl font-bold tracking-tight">€{totalCredit.toFixed(2)}</p>
-            <p className="text-xs text-muted-foreground mt-1">+ €{totalTokens.toFixed(2)} in tokens</p>
+            <p className="text-xs text-muted-foreground mt-1">€{todayTokens.toFixed(2)} from tokens today</p>
           </div>
         </ScrollReveal>
         <ScrollReveal delay={90}>
@@ -85,7 +97,7 @@ export default function RestaurantDashboard() {
               <span className="text-xs font-medium text-muted-foreground">Failed Redemptions</span>
             </div>
             <p className="text-2xl font-bold tracking-tight">{failedRedemptions}</p>
-            <p className="text-xs text-muted-foreground mt-1">need attention</p>
+            <p className="text-xs text-muted-foreground mt-1">today</p>
           </div>
         </ScrollReveal>
       </div>
@@ -98,15 +110,16 @@ export default function RestaurantDashboard() {
             <button onClick={() => navigate("/r/students")} className="text-xs font-medium text-accent">View all →</button>
           </div>
           <div className="space-y-2">
-            {mockStudentCards.slice(0, 3).map((card) => (
+            {cards.length === 0 && <p className="rounded-xl bg-card border border-border p-4 text-center text-sm text-muted-foreground">No student cards yet.</p>}
+            {cards.slice(0, 3).map((card) => (
               <button
-                key={card.studentId}
-                onClick={() => navigate(`/r/students/${card.studentId}`)}
+                key={card.id}
+                onClick={() => navigate(`/r/students/${card.id}`)}
                 className="w-full rounded-xl bg-card border border-border p-3 flex items-center justify-between hover:bg-secondary/50 active:scale-[0.98] transition-all text-left"
               >
                 <div className="flex items-center gap-3">
                   <div className="h-9 w-9 rounded-full bg-secondary flex items-center justify-center text-xs font-semibold text-foreground">
-                    {card.studentName.split(" ").map(n => n[0]).join("")}
+                    {initials(card.studentName)}
                   </div>
                   <div>
                     <p className="text-sm font-medium">{card.studentName}</p>
@@ -131,7 +144,8 @@ export default function RestaurantDashboard() {
             <button onClick={() => navigate("/r/orders")} className="text-xs font-medium text-accent">View all →</button>
           </div>
           <div className="space-y-2">
-            {mockRestaurantOrders.slice(0, 3).map((order) => {
+            {orders.length === 0 && <p className="rounded-xl bg-card border border-border p-4 text-center text-sm text-muted-foreground">No orders yet.</p>}
+            {orders.slice(0, 3).map((order) => {
               const statusColors: Record<string, string> = {
                 new: "bg-primary/10 text-primary",
                 preparing: "bg-[hsl(var(--token-pending))]/10 text-[hsl(var(--token-pending))]",

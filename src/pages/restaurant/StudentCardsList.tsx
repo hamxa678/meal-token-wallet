@@ -2,7 +2,8 @@ import { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { Search, ArrowLeft, CreditCard, Users } from "lucide-react";
-import { mockStudentCards } from "@/data/restaurantMock";
+import { useRestaurantStudents } from "@/hooks/useData";
+import { initials } from "@/lib/platform";
 import { useCameraScanner, CameraScannerDialog, CameraButton } from "@/components/CameraScanner";
 
 export default function StudentCardsList() {
@@ -15,14 +16,16 @@ export default function StudentCardsList() {
 
   const scanner = useCameraScanner({ onScan: handleScan });
 
-  const filtered = mockStudentCards.filter(
+  const { data: students = [] } = useRestaurantStudents();
+
+  const filtered = students.filter(
     (c) =>
       c.studentName.toLowerCase().includes(search.toLowerCase()) ||
       c.studentId.toLowerCase().includes(search.toLowerCase())
   );
 
-  const activeCards = mockStudentCards.filter((c) => c.status === "active").length;
-  const pendingCards = mockStudentCards.filter((c) => c.status === "pending_swap").length;
+  const activeCards = students.filter((c) => c.status === "active").length;
+  const pendingCards = students.filter((c) => c.status === "pending_swap").length;
 
   return (
     <div className="min-h-screen pb-24">
@@ -33,7 +36,7 @@ export default function StudentCardsList() {
           </button>
           <div>
             <h1 className="font-display text-2xl font-bold tracking-tight">Student Cards</h1>
-            <p className="text-sm text-muted-foreground">All students with cards in your restaurant</p>
+            <p className="text-sm text-muted-foreground">Current and past students</p>
           </div>
         </div>
       </ScrollReveal>
@@ -82,14 +85,14 @@ export default function StudentCardsList() {
       {/* Student List */}
       <div className="px-5 mt-4 space-y-2">
         {filtered.map((card, i) => (
-          <ScrollReveal key={card.studentId} delay={100 + i * 30}>
+          <ScrollReveal key={card.id} delay={100 + i * 30}>
             <button
-              onClick={() => navigate(`/r/students/${card.studentId}`)}
+              onClick={() => navigate(`/r/students/${card.id}`)}
               className="w-full rounded-xl bg-card border border-border p-4 flex items-center justify-between hover:bg-secondary/50 active:scale-[0.98] transition-all text-left"
             >
               <div className="flex items-center gap-3">
                 <div className="h-10 w-10 rounded-full bg-secondary flex items-center justify-center text-sm font-semibold text-foreground">
-                  {card.studentName.split(" ").map((n) => n[0]).join("")}
+                  {initials(card.studentName)}
                 </div>
                 <div>
                   <p className="text-sm font-medium">{card.studentName}</p>
@@ -100,8 +103,8 @@ export default function StudentCardsList() {
               <div className="text-right">
                 <p className="text-sm font-semibold">€{card.creditBalance.toFixed(2)}</p>
                 <p className="text-[10px] text-muted-foreground">credit</p>
-                <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full mt-1 inline-block ${card.status === "active" ? "bg-accent/10 text-accent" : "bg-primary/10 text-primary"}`}>
-                  {card.status === "active" ? "Active" : "Pending Swap"}
+                <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full mt-1 inline-block ${card.status === "active" ? "bg-accent/10 text-accent" : card.status === "past" ? "bg-secondary text-muted-foreground" : "bg-primary/10 text-primary"}`}>
+                  {card.status === "active" ? "Active" : card.status === "past" ? "Past" : "Pending Swap"}
                 </span>
               </div>
             </button>

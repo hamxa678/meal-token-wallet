@@ -10,6 +10,7 @@ import {
 import { NavLink } from "@/components/NavLink";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { useAuth } from "@/hooks/useAuth";
 import {
   Sidebar,
   SidebarContent,
@@ -40,9 +41,10 @@ export function AdminSidebar() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const handleLogout = () => {
-    localStorage.removeItem("admin_logged_in");
-    localStorage.removeItem("admin_user");
+  const { signOut } = useAuth();
+
+  const handleLogout = async () => {
+    await signOut();
     toast.success("Logged out");
     navigate("/admin/login");
   };

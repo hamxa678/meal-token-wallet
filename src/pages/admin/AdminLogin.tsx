@@ -5,6 +5,9 @@ import { Shield, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { loadAccount } from "@/hooks/useAuth";
+import { errorMessage } from "@/lib/platform";
 
 export default function AdminLogin() {
   const navigate = useNavigate();
@@ -12,16 +15,42 @@ export default function AdminLogin() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const [mode, setMode] = useState<"login" | "setup">("login");
+  const [busy, setBusy] = useState(false);
+
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Mock admin login
-    if (email && password.length >= 4) {
-      localStorage.setItem("admin_logged_in", "true");
-      localStorage.setItem("admin_user", JSON.stringify({ email, name: "Platform Admin" }));
+    setBusy(true);
+    try {
+      if (mode === "setup") {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: `${window.location.origin}/admin/login`, data: { account_type: "admin" } },
+        });
+        if (error) throw error;
+        if (!data.session) {
+          toast.success("Check your email to confirm, then sign in here.");
+          setMode("login");
+          return;
+        }
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+      }
+      const { data: user } = await supabase.auth.getUser();
+      const account = await loadAccount(user.user!.id);
+      if (!account.roles.includes("admin")) {
+        await supabase.auth.signOut();
+        toast.error("This account doesn't have admin access");
+        return;
+      }
       toast.success("Welcome, Admin!");
       navigate("/admin/dashboard");
-    } else {
-      toast.error("Invalid admin credentials");
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -42,7 +71,7 @@ export default function AdminLogin() {
               <label className="text-xs font-medium text-muted-foreground mb-1 block">Email</label>
               <Input
                 type="email"
-                placeholder="admin@platform.com"
+                placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="rounded-xl"
@@ -59,6 +88,7 @@ export default function AdminLogin() {
                   onChange={(e) => setPassword(e.target.value)}
                   className="rounded-xl pr-10"
                   required
+                  minLength={6}
                 />
                 <button
                   type="button"
@@ -69,9 +99,16 @@ export default function AdminLogin() {
                 </button>
               </div>
             </div>
-            <Button type="submit" className="w-full rounded-xl h-11 font-bold">
-              Sign In to Admin
+            <Button type="submit" disabled={busy} className="w-full rounded-xl h-11 font-bold">
+              {mode === "login" ? "Sign In to Admin" : "Create Admin Account"}
             </Button>
+            <button
+              type="button"
+              onClick={() => setMode(mode === "login" ? "setup" : "login")}
+              className="w-full text-center text-xs text-muted-foreground hover:text-foreground"
+            >
+              {mode === "login" ? "First time? Create your admin password" : "Already set up? Sign in"}
+            </button>
           </form>
         </div>
       </ScrollReveal>

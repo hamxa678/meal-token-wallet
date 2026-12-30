@@ -1,64 +1,98 @@
 import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate } from "react-router-dom";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { TransactionRow } from "@/components/TransactionRow";
-import { mockRestaurants, mockMenuItems, myCreditedRestaurants, getTransactionsForRestaurant } from "@/data/mock";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { useMenu, useWallet } from "@/hooks/useData";
+import { StudentPicker, type Friend } from "@/components/StudentPicker";
+import { errorMessage, must } from "@/lib/platform";
 import { ArrowLeft, Plus, Minus, ShoppingBag, Star, Wallet, CreditCard, Users, X, UserPlus, Truck, Bell, CheckCircle2, XCircle, Copy } from "lucide-react";
 import { toast } from "sonner";
-
-interface SplitFriend {
-  id: string;
-  name: string;
-}
-
-const mockFriends: SplitFriend[] = [
-  { id: "f1", name: "Alessia R." },
-  { id: "f2", name: "Matteo B." },
-  { id: "f3", name: "Luca P." },
-  { id: "f4", name: "Sofia G." },
-  { id: "f5", name: "Marco D." },
-];
-
-type BuddyRequestStatus = "idle" | "selecting" | "pending" | "accepted" | "rejected";
-
-function generateVerificationCode() {
-  return Math.random().toString(36).substring(2, 8).toUpperCase();
-}
 
 export default function RestaurantDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const restaurant = mockRestaurants.find((r) => r.id === id);
-  const credited = myCreditedRestaurants.find((r) => r.id === id);
+  const queryClient = useQueryClient();
+  const { student } = useAuth();
+  const { restaurants, credited: mine, activity, isPending } = useWallet();
+  const { data: menu = [], isPending: menuPending } = useMenu(id);
+  const menuItems = menu.filter((m) => m.available);
+  const restaurant = restaurants.find((r) => r.id === id);
+  const credited = mine.find((r) => r.id === id);
   const [cart, setCart] = useState<Record<string, number>>({});
-  const [activeTab, setActiveTab] = useState<"menu" | "activity">(credited ? "activity" : "menu");
-  const [splitFriends, setSplitFriends] = useState<SplitFriend[]>([]);
+  const [tab, setTab] = useState<"menu" | "activity" | null>(null);
+  const activeTab = tab ?? (credited ? "activity" : "menu");
+  const [added, setAdded] = useState<{ id: string; name: string }[]>([]);
   const [showFriendPicker, setShowFriendPicker] = useState(false);
-  const [friendSearch, setFriendSearch] = useState("");
-
-  // Buddy delivery state
-  const [buddyRequest, setBuddyRequest] = useState<BuddyRequestStatus>("idle");
-  const [buddySearch, setBuddySearch] = useState("");
-  const [selectedBuddy, setSelectedBuddy] = useState<SplitFriend | null>(null);
-  const [verificationCode, setVerificationCode] = useState("");
+  const [choosingBuddy, setChoosingBuddy] = useState(false);
+  // Declined or removed requests the student no longer wants to see.
+  const [dismissed, setDismissed] = useState<string[]>([]);
   const [buddyTip, setBuddyTip] = useState<string>("");
+
+  // Split and delivery requests you have sent for this restaurant.
+  const { data: sent = [] } = useQuery({
+    queryKey: ["sent-invites", student?.id, id],
+    enabled: !!student && !!id,
+    queryFn: async () =>
+      (await must(
+        supabase.from("order_invites").select("*").eq("sender_id", student!.id).eq("restaurant_id", id!)
+          .in("status", ["pending", "accepted", "rejected"])
+          .gte("created_at", new Date(Date.now() - 2 * 3600_000).toISOString())
+          .order("created_at", { ascending: false }),
+      )) ?? [],
+  });
+
+  const invites = sent.filter((i) => !dismissed.includes(i.id));
+  const dismiss = (inviteId?: string) => inviteId && setDismissed((prev) => [...prev, inviteId]);
+
+  const action = useMutation({
+    mutationFn: async (run: () => Promise<void>) => run(),
+    onError: (e) => toast.error(errorMessage(e)),
+    onSettled: () => queryClient.invalidateQueries(),
+  });
 
   if (!restaurant) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <p className="text-muted-foreground">Restaurant not found</p>
+        <p className="text-muted-foreground">{isPending ? "Loading…" : "Restaurant not found"}</p>
       </div>
     );
   }
 
   const cartTotal = Object.entries(cart).reduce((sum, [itemId, qty]) => {
-    const item = mockMenuItems.find((m) => m.id === itemId);
+    const item = menuItems.find((m) => m.id === itemId);
     return sum + (item ? item.price * qty : 0);
   }, 0);
 
   const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
+
+  const buddyInvite = invites.find((i) => i.kind === "buddy");
+  const buddyRequest = choosingBuddy ? "selecting" : buddyInvite?.status ?? "idle";
+  const selectedBuddy = buddyInvite ? { id: buddyInvite.recipient_id, name: buddyInvite.recipient_name } : null;
+  const verificationCode = buddyInvite?.verification_code ?? "";
+  const tipAmount = buddyRequest === "accepted" ? Math.max(0, parseFloat(buddyTip) || 0) : 0;
+
+  const splitInvites = invites.filter((i) => i.kind === "split");
+  const splitFriends = [
+    ...splitInvites.map((i) => ({ id: i.recipient_id, name: i.recipient_name })),
+    ...added.filter((a) => !splitInvites.some((i) => i.recipient_id === a.id)),
+  ];
   const splitCount = splitFriends.length + 1;
-  const perPersonAmount = cartTotal / splitCount;
+  // Same rounding as the backend: friends pay an equal share, you cover the odd cents.
+  const grandCents = Math.round((cartTotal + tipAmount) * 100);
+  const perPersonAmount = Math.floor(grandCents / splitCount) / 100;
+  const yourShare = (grandCents - Math.round(perPersonAmount * 100) * splitFriends.length) / 100;
+
+  const splitState = (friendId: string) => {
+    const invite = splitInvites.find((i) => i.recipient_id === friendId);
+    if (!invite) return "not asked";
+    if (invite.status !== "rejected" && perPersonAmount > Number(invite.amount)) return "bill changed";
+    return invite.status === "rejected" ? "declined" : invite.status;
+  };
+  const toAsk = splitFriends.filter((f) => !["pending", "accepted"].includes(splitState(f.id)));
+  const splitReady = splitFriends.every((f) => splitState(f.id) === "accepted");
 
   const updateCart = (itemId: string, delta: number) => {
     setCart((prev) => {
@@ -69,75 +103,71 @@ export default function RestaurantDetail() {
     });
   };
 
-  const addFriend = (friend: SplitFriend) => {
-    if (!splitFriends.find((f) => f.id === friend.id)) {
-      setSplitFriends((prev) => [...prev, friend]);
-    }
-    setFriendSearch("");
+  const addFriend = (friend: Friend) => {
+    setAdded((prev) => (prev.some((f) => f.id === friend.id) ? prev : [...prev, { id: friend.id, name: friend.full_name }]));
     setShowFriendPicker(false);
   };
 
   const removeFriend = (friendId: string) => {
-    setSplitFriends((prev) => prev.filter((f) => f.id !== friendId));
+    setAdded((prev) => prev.filter((f) => f.id !== friendId));
+    const invite = splitInvites.find((i) => i.recipient_id === friendId);
+    dismiss(invite?.id);
+    if (invite && invite.status !== "rejected") {
+      action.mutate(async () => { await must(supabase.rpc("cancel_order_invite", { p_id: invite.id })); });
+    }
   };
 
-  const handleSendBuddyRequest = (buddy: SplitFriend) => {
-    setSelectedBuddy(buddy);
-    setBuddyRequest("pending");
-    setBuddySearch("");
-    // Play notification sound simulation
-    toast.info(`Request sent to ${buddy.name}! Waiting for response…`, { icon: <Bell size={16} /> });
-    // Simulate buddy response after 2 seconds
-    setTimeout(() => {
-      setBuddyRequest("accepted");
-      const code = generateVerificationCode();
-      setVerificationCode(code);
-      toast.success(`${buddy.name} accepted your delivery request!`, { icon: <CheckCircle2 size={16} /> });
-    }, 2000);
+  const askToSplit = () =>
+    action.mutate(async () => {
+      for (const f of toAsk) {
+        await must(supabase.rpc("create_order_invite", { p_kind: "split", p_recipient: f.id, p_restaurant: restaurant.id, p_amount: perPersonAmount }));
+      }
+      toast.info("Split request sent. You can order once everyone accepts.");
+    });
+
+  const handleSendBuddyRequest = (buddy: Friend) => {
+    setChoosingBuddy(false);
+    action.mutate(async () => {
+      await must(supabase.rpc("create_order_invite", { p_kind: "buddy", p_recipient: buddy.id, p_restaurant: restaurant.id }));
+      toast.info(`Request sent to ${buddy.full_name}! Waiting for response…`, { icon: <Bell size={16} /> });
+    });
+  };
+
+  const chooseBuddy = () => {
+    dismiss(buddyInvite?.id);
+    setChoosingBuddy(true);
   };
 
   const handleCancelBuddy = () => {
-    setBuddyRequest("idle");
-    setSelectedBuddy(null);
-    setVerificationCode("");
     setBuddyTip("");
+    if (buddyInvite) action.mutate(async () => { await must(supabase.rpc("cancel_order_invite", { p_id: buddyInvite.id })); });
   };
 
   const handleCheckout = () => {
-    const tipAmount = parseFloat(buddyTip) || 0;
-    const buddyInfo = buddyRequest === "accepted" && selectedBuddy
-      ? ` 🚶 Buddy delivery by ${selectedBuddy.name} — Code: ${verificationCode}${tipAmount > 0 ? ` — Tip: €${tipAmount.toFixed(2)} (credited to ${selectedBuddy.name} at ${restaurant.name})` : ""}`
-      : "";
-    const totalWithTip = cartTotal + tipAmount;
-    if (splitFriends.length > 0) {
-      const names = splitFriends.map((f) => f.name).join(", ");
-      const perPerson = totalWithTip / splitCount;
-      toast.success(
-        `Order placed! €${totalWithTip.toFixed(2)} split ${splitCount} ways — you pay €${perPerson.toFixed(2)}. Split with: ${names}${buddyInfo}`
-      );
-    } else {
-      toast.success(`Order placed! €${totalWithTip.toFixed(2)} deducted from credit.${buddyInfo}`);
+    if (!splitReady) {
+      toast.error("Every friend in the split must accept first");
+      return;
     }
-    setCart({});
-    setSplitFriends([]);
-    setBuddyRequest("idle");
-    setSelectedBuddy(null);
-    setVerificationCode("");
-    setBuddyTip("");
+    action.mutate(async () => {
+      const result = (await must(
+        supabase.rpc("place_order", {
+          p_restaurant: restaurant.id,
+          p_items: Object.entries(cart).map(([itemId, qty]) => ({ id: itemId, qty })),
+          p_split: splitInvites.filter((i) => i.status === "accepted").map((i) => i.id),
+          p_buddy: buddyRequest === "accepted" ? buddyInvite!.id : undefined,
+          p_tip: tipAmount,
+        }),
+      )) as { total: number; your_share: number; buddy_code: string | null };
+      const buddyInfo = result.buddy_code ? ` Buddy code: ${result.buddy_code}` : "";
+      toast.success(`Order placed! You paid €${Number(result.your_share).toFixed(2)} of €${Number(result.total).toFixed(2)}.${buddyInfo}`);
+      setCart({});
+      setAdded([]);
+      setBuddyTip("");
+    });
   };
 
-  const filteredFriends = mockFriends.filter(
-    (f) =>
-      !splitFriends.find((sf) => sf.id === f.id) &&
-      f.name.toLowerCase().includes(friendSearch.toLowerCase())
-  );
-
-  const buddyFilteredFriends = mockFriends.filter(
-    (f) => f.name.toLowerCase().includes(buddySearch.toLowerCase())
-  );
-
-  const categories = [...new Set(mockMenuItems.map((m) => m.category))];
-  const restaurantTxns = getTransactionsForRestaurant(restaurant.name);
+  const categories = [...new Set(menuItems.map((m) => m.category))];
+  const restaurantTxns = activity.filter((tx) => tx.restaurantId === restaurant.id);
 
   return (
     <div className="min-h-screen pb-32">
@@ -154,13 +184,9 @@ export default function RestaurantDetail() {
         <div className="absolute bottom-4 left-5 right-5">
           <h1 className="font-display text-2xl font-bold text-primary-foreground leading-tight">{restaurant.name}</h1>
           <div className="mt-1 flex items-center gap-2 text-sm text-primary-foreground/80">
-            <span className="inline-flex items-center gap-1">
-              <Star size={12} fill="currentColor" /> {restaurant.rating}
-            </span>
-            <span>·</span>
             <span>{restaurant.cuisine}</span>
             <span>·</span>
-            <span>{restaurant.distance}</span>
+            <span className="truncate">{restaurant.address}</span>
           </div>
         </div>
       </div>
@@ -175,14 +201,13 @@ export default function RestaurantDetail() {
                 <span className="text-sm font-medium">Your Balance Here</span>
               </div>
               <p className="font-display text-xl font-bold tabular-nums text-primary">
-                €{(credited.creditBalance + credited.tokenBalance).toFixed(2)}
+                €{credited.creditBalance.toFixed(2)}
               </p>
             </div>
-            <div className="mt-2 flex gap-4 text-xs text-muted-foreground">
-              <span className="flex items-center gap-1"><CreditCard size={11} /> Credit: €{credited.creditBalance.toFixed(2)}</span>
-              <span>Tokens: €{credited.tokenBalance.toFixed(2)}</span>
-            </div>
-            <p className="mt-1.5 text-xs text-muted-foreground">Card deposited since {credited.cardDepositedDate}</p>
+            <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
+              <CreditCard size={11} />
+              {credited.cardActive ? `Card deposited since ${credited.cardDepositedDate}` : "Credit only — your card isn't here"}
+            </p>
           </div>
         </ScrollReveal>
       )}
@@ -193,7 +218,7 @@ export default function RestaurantDetail() {
           {(["activity", "menu"] as const).map((tab) => (
             <button
               key={tab}
-              onClick={() => setActiveTab(tab)}
+              onClick={() => setTab(tab)}
               className={`flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${
                 activeTab === tab
                   ? "bg-card text-foreground shadow-sm"
@@ -258,6 +283,7 @@ export default function RestaurantDetail() {
                         {friend.name.charAt(0)}
                       </span>
                       {friend.name}
+                      <span className={splitState(friend.id) === "accepted" ? "text-token-active" : "text-muted-foreground"}>· {splitState(friend.id)}</span>
                       <button onClick={() => removeFriend(friend.id)} className="ml-0.5 rounded-full p-0.5 hover:bg-destructive/10 active:scale-90">
                         <X size={11} className="text-muted-foreground" />
                       </button>
@@ -279,37 +305,23 @@ export default function RestaurantDetail() {
                 </div>
               )}
 
+              {toAsk.length > 0 && cartCount > 0 && (
+                <button
+                  onClick={askToSplit}
+                  disabled={action.isPending}
+                  className="mt-3 w-full rounded-xl bg-primary py-2 text-xs font-semibold text-primary-foreground active:scale-[0.98] disabled:opacity-50"
+                >
+                  Send split request
+                </button>
+              )}
+
               {splitFriends.length === 0 && (
                 <p className="mt-2 text-xs text-muted-foreground">Dining with friends? Add them to split the bill equally.</p>
               )}
 
               {showFriendPicker && (
-                <div className="mt-3 rounded-xl border border-border bg-background p-2">
-                  <input
-                    type="text"
-                    value={friendSearch}
-                    onChange={(e) => setFriendSearch(e.target.value)}
-                    placeholder="Search by name…"
-                    className="w-full rounded-lg bg-secondary px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
-                  />
-                  <div className="mt-2 max-h-36 space-y-0.5 overflow-y-auto">
-                    {filteredFriends.length > 0 ? (
-                      filteredFriends.map((friend) => (
-                        <button
-                          key={friend.id}
-                          onClick={() => addFriend(friend)}
-                          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-secondary active:scale-[0.98] transition-all"
-                        >
-                          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
-                            {friend.name.charAt(0)}
-                          </span>
-                          {friend.name}
-                        </button>
-                      ))
-                    ) : (
-                      <p className="py-3 text-center text-xs text-muted-foreground">No friends found</p>
-                    )}
-                  </div>
+                <div className="mt-3">
+                  <StudentPicker onPick={addFriend} exclude={splitFriends.map((f) => f.id)} />
                 </div>
               )}
             </div>
@@ -326,7 +338,7 @@ export default function RestaurantDetail() {
                   </div>
                   {buddyRequest === "idle" && (
                     <button
-                      onClick={() => setBuddyRequest("selecting")}
+                      onClick={chooseBuddy}
                       className="flex items-center gap-1.5 rounded-full bg-accent px-3 py-1.5 text-xs font-medium text-accent-foreground active:scale-95 transition-transform"
                     >
                       <UserPlus size={13} />
@@ -352,37 +364,10 @@ export default function RestaurantDetail() {
 
                 {/* Buddy search */}
                 {buddyRequest === "selecting" && (
-                  <div className="mt-3 rounded-xl border border-border bg-background p-2">
-                    <input
-                      type="text"
-                      value={buddySearch}
-                      onChange={(e) => setBuddySearch(e.target.value)}
-                      placeholder="Search buddy by name or ID…"
-                      className="w-full rounded-lg bg-secondary px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
-                    />
-                    <div className="mt-2 max-h-36 space-y-0.5 overflow-y-auto">
-                      {buddyFilteredFriends.length > 0 ? (
-                        buddyFilteredFriends.map((friend) => (
-                          <button
-                            key={friend.id}
-                            onClick={() => handleSendBuddyRequest(friend)}
-                            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm hover:bg-secondary active:scale-[0.98] transition-all"
-                          >
-                            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent text-xs font-bold text-accent-foreground">
-                              {friend.name.charAt(0)}
-                            </span>
-                            <div>
-                              <p className="font-medium">{friend.name}</p>
-                              <p className="text-xs text-muted-foreground">Tap to send request</p>
-                            </div>
-                          </button>
-                        ))
-                      ) : (
-                        <p className="py-3 text-center text-xs text-muted-foreground">No buddies found</p>
-                      )}
-                    </div>
+                  <div className="mt-3">
+                    <StudentPicker onPick={handleSendBuddyRequest} placeholder="Search buddy by name or ID…" />
                     <button
-                      onClick={() => setBuddyRequest("idle")}
+                      onClick={() => setChoosingBuddy(false)}
                       className="mt-2 w-full rounded-lg bg-secondary py-2 text-xs font-medium text-muted-foreground active:scale-[0.98]"
                     >
                       Cancel
@@ -475,7 +460,7 @@ export default function RestaurantDetail() {
                       <p className="text-xs text-muted-foreground">Try asking another buddy.</p>
                     </div>
                     <button
-                      onClick={() => { setBuddyRequest("selecting"); setSelectedBuddy(null); }}
+                      onClick={chooseBuddy}
                       className="rounded-full bg-secondary px-3 py-1.5 text-xs font-medium active:scale-95"
                     >
                       Retry
@@ -486,6 +471,10 @@ export default function RestaurantDetail() {
             </ScrollReveal>
           )}
 
+          {menuItems.length === 0 && (
+            <p className="px-5 py-10 text-center text-sm text-muted-foreground">{menuPending ? "Loading menu…" : "This restaurant hasn't added its menu yet."}</p>
+          )}
+
           {/* Menu categories */}
           {categories.map((cat) => (
             <section key={cat} className="px-5 pt-6">
@@ -493,7 +482,7 @@ export default function RestaurantDetail() {
                 <h2 className="font-display text-lg font-semibold">{cat}</h2>
               </ScrollReveal>
               <div className="mt-2 space-y-2">
-                {mockMenuItems
+                {menuItems
                   .filter((m) => m.category === cat)
                   .map((item, i) => (
                     <ScrollReveal key={item.id} delay={i * 60}>
@@ -530,7 +519,7 @@ export default function RestaurantDetail() {
         <div className="fixed bottom-20 left-0 right-0 z-40 px-5">
           <button
             onClick={handleCheckout}
-            disabled={buddyRequest === "pending"}
+            disabled={action.isPending || buddyRequest === "pending" || !splitReady}
             className="flex w-full items-center justify-between rounded-2xl bg-primary px-5 py-3.5 text-primary-foreground shadow-lg active:scale-[0.98] transition-transform disabled:opacity-60"
           >
             <div className="flex items-center gap-2">
@@ -547,10 +536,13 @@ export default function RestaurantDetail() {
             </div>
             <div className="text-right">
               <span className="font-display text-lg font-bold tabular-nums">
-                {splitFriends.length > 0 ? `€${perPersonAmount.toFixed(2)}` : `€${cartTotal.toFixed(2)}`}
+                €{yourShare.toFixed(2)}
               </span>
               {splitFriends.length > 0 && (
-                <span className="block text-[10px] text-primary-foreground/60">each · total €{cartTotal.toFixed(2)}</span>
+                <span className="block text-[10px] text-primary-foreground/60">your share · total €{(cartTotal + tipAmount).toFixed(2)}</span>
+              )}
+              {!splitReady && (
+                <span className="block text-[10px] text-primary-foreground/60">Waiting for friends…</span>
               )}
               {buddyRequest === "pending" && (
                 <span className="block text-[10px] text-primary-foreground/60">Waiting for buddy…</span>

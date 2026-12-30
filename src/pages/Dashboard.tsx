@@ -1,42 +1,32 @@
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { TokenCard } from "@/components/TokenCard";
 import { TransactionRow } from "@/components/TransactionRow";
-import { myCreditedRestaurants, mockTransactions } from "@/data/mock";
+import { useAuth } from "@/hooks/useAuth";
+import { useWallet } from "@/hooks/useData";
+import { Announcement } from "@/components/Announcement";
+import { euro, initials as getInitials, tokenStatus } from "@/lib/platform";
 import { Wallet, TrendingUp, ArrowRight, CreditCard, LogOut } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
-function getTokenStatus(start: number, end: number): "active" | "pending" | "expired" | "used" {
-  const now = new Date().getHours();
-  if (now >= start && now < end) return "active";
-  if (now < start) return "pending";
-  return "expired";
-}
-
-function getInitials(name: string) {
-  return name
-    .split(" ")
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
-}
-
 export default function Dashboard() {
   const navigate = useNavigate();
-  const lunchStatus = getTokenStatus(11, 15);
-  const dinnerStatus = getTokenStatus(18, 21);
+  const { student, signOut } = useAuth();
+  const { credited, activity, totalCredit, lunchUsed, dinnerUsed, lunchPrice, dinnerPrice, isPending, isError } = useWallet();
+  const lunchStatus = tokenStatus("lunch", lunchUsed);
+  const dinnerStatus = tokenStatus("dinner", dinnerUsed);
 
-  const stored = localStorage.getItem("stu_user");
-  const user = stored ? JSON.parse(stored) : { name: "Marco Rossi" };
-  const firstName = user.name?.split(" ")[0] || "Student";
-  const initials = getInitials(user.name || "ST");
+  const firstName = student?.first_name ?? "Student";
+  const initials = getInitials(student?.full_name ?? "ST");
 
-  const totalCredit = myCreditedRestaurants.reduce((s, r) => s + r.creditBalance, 0);
-  const totalToken = myCreditedRestaurants.reduce((s, r) => s + r.tokenBalance, 0);
+  // Tokens that can still be redeemed today.
+  const stillOpen = (s: string) => s === "active" || s === "pending";
+  const totalToken = (stillOpen(lunchStatus) ? lunchPrice : 0) + (stillOpen(dinnerStatus) ? dinnerPrice : 0);
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
-  const handleLogout = () => {
-    localStorage.removeItem("stu_logged_in");
+  const handleLogout = async () => {
+    await signOut();
     toast.success("Logged out");
     navigate("/login");
   };
@@ -52,7 +42,7 @@ export default function Dashboard() {
                 {initials}
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Good afternoon 👋</p>
+                <p className="text-sm text-muted-foreground">{greeting} 👋</p>
                 <h1 className="font-display text-2xl font-bold leading-tight tracking-tight">
                   Ciao, {firstName}
                 </h1>
@@ -64,6 +54,8 @@ export default function Dashboard() {
           </div>
         </ScrollReveal>
       </header>
+
+      <Announcement />
 
       {/* Wallet summary */}
       <ScrollReveal className="px-5 pt-4" delay={80}>
@@ -85,7 +77,7 @@ export default function Dashboard() {
           </div>
           <div className="mt-3 flex items-center gap-1 text-xs opacity-80">
             <TrendingUp size={12} />
-            <span>Across {myCreditedRestaurants.length} restaurants</span>
+            <span>Across {credited.length} restaurants</span>
           </div>
         </div>
       </ScrollReveal>
@@ -97,10 +89,10 @@ export default function Dashboard() {
         </ScrollReveal>
         <div className="mt-3 grid grid-cols-2 gap-3">
           <ScrollReveal delay={220}>
-            <TokenCard label="Lunch" timeWindow="11:00 – 15:00" value="€5.00" status={lunchStatus} />
+            <TokenCard label="Lunch" timeWindow="11:00 – 15:00" value={euro(lunchPrice)} status={lunchStatus} />
           </ScrollReveal>
           <ScrollReveal delay={280}>
-            <TokenCard label="Dinner" timeWindow="18:00 – 21:00" value="€5.00" status={dinnerStatus} />
+            <TokenCard label="Dinner" timeWindow="18:00 – 21:00" value={euro(dinnerPrice)} status={dinnerStatus} />
           </ScrollReveal>
         </div>
       </section>
@@ -114,10 +106,15 @@ export default function Dashboard() {
               Browse all <ArrowRight size={14} />
             </button>
           </div>
-          <p className="mt-0.5 text-xs text-muted-foreground">Restaurants where your card is deposited</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Restaurants where you have your card or credit</p>
         </ScrollReveal>
         <div className="mt-3 space-y-3">
-          {myCreditedRestaurants.map((r, i) => (
+          {credited.length === 0 && (
+            <p className="rounded-2xl border border-border bg-card p-5 text-center text-sm text-muted-foreground">
+              {isError ? "Couldn't load your restaurants." : isPending ? "Loading…" : "No restaurants yet. Deposit your card from the Card tab."}
+            </p>
+          )}
+          {credited.map((r, i) => (
             <ScrollReveal key={r.id} delay={400 + i * 80}>
               <button
                 onClick={() => navigate(`/restaurants/${r.id}`)}
@@ -128,14 +125,14 @@ export default function Dashboard() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-semibold text-sm truncate">{r.name}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{r.cuisine} · Card since {r.cardDepositedDate}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{r.cuisine} · {r.cardActive ? `Card since ${r.cardDepositedDate}` : "Credit only"}</p>
                 </div>
                 <div className="text-right shrink-0">
                   <div className="flex items-center gap-1 text-xs text-muted-foreground">
                     <CreditCard size={12} />
                     <span>Balance</span>
                   </div>
-                  <p className="text-sm font-bold tabular-nums text-primary mt-0.5">€{(r.creditBalance + r.tokenBalance).toFixed(2)}</p>
+                  <p className="text-sm font-bold tabular-nums text-primary mt-0.5">€{r.creditBalance.toFixed(2)}</p>
                 </div>
               </button>
             </ScrollReveal>
@@ -155,9 +152,10 @@ export default function Dashboard() {
         </ScrollReveal>
         <ScrollReveal delay={700}>
           <div className="mt-2 divide-y divide-border">
-            {mockTransactions.slice(0, 5).map((tx) => (
+            {activity.slice(0, 5).map((tx) => (
               <TransactionRow key={tx.id} tx={tx} />
             ))}
+            {activity.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">Nothing yet.</p>}
           </div>
         </ScrollReveal>
       </section>

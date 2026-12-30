@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { ScrollReveal } from "@/components/ScrollReveal";
-import { mockRestaurants, myCreditedRestaurants } from "@/data/mock";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
+import { useRestaurants } from "@/hooks/useData";
+import { errorMessage, formatDay, formatWhen, must } from "@/lib/platform";
 import { ArrowLeftRight, ArrowRight, CheckCircle2, CreditCard, Plus } from "lucide-react";
 import { toast } from "sonner";
 
@@ -43,6 +47,61 @@ export default function CardSwapPage() {
       </ScrollReveal>
 
       {tab === "deposit" ? <DepositTab /> : <SwapTab />}
+      <MyRequests />
+    </div>
+  );
+}
+
+/** The student's cards, past restaurants and requests. */
+function useCards() {
+  const { student } = useAuth();
+  const queryClient = useQueryClient();
+  const { data: restaurants = [] } = useRestaurants();
+  const { data } = useQuery({
+    queryKey: ["cards", student?.id],
+    enabled: !!student,
+    queryFn: async () => {
+      const [placements, requests] = await Promise.all([
+        must(supabase.from("card_placements").select("*").eq("student_id", student!.id)),
+        must(supabase.from("card_requests").select("*").eq("student_id", student!.id).order("created_at", { ascending: false }).limit(20)),
+      ]);
+      return { placements: placements!, requests: requests! };
+    },
+  });
+  const chosen = restaurants.flatMap((r) => {
+    const p = data?.placements.find((x) => x.restaurant_id === r.id);
+    return p ? [{ ...r, active: p.active, cardDepositedDate: formatDay(p.deposited_at) }] : [];
+  });
+  const request = useMutation({
+    mutationFn: (v: { to: string; from?: string }) => must(supabase.rpc("request_card", { p_restaurant: v.to, p_from: v.from })),
+    onError: (e) => toast.error(errorMessage(e)),
+    onSettled: () => queryClient.invalidateQueries(),
+  });
+  return { restaurants, chosen, active: chosen.filter((r) => r.active), requests: data?.requests ?? [], request };
+}
+
+function MyRequests() {
+  const { restaurants, requests } = useCards();
+  if (requests.length === 0) return null;
+  const nameOf = (id: string | null) => restaurants.find((r) => r.id === id)?.name ?? "Restaurant";
+  return (
+    <div className="px-5 pt-6">
+      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Your requests</p>
+      <div className="space-y-2">
+        {requests.slice(0, 5).map((q) => (
+          <div key={q.id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium">
+                {q.from_restaurant_id ? `${nameOf(q.from_restaurant_id)} → ` : ""}{nameOf(q.restaurant_id)}
+              </p>
+              <p className="text-xs text-muted-foreground">{formatWhen(q.created_at)}</p>
+            </div>
+            <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${q.status === "accepted" ? "bg-accent/10 text-accent" : q.status === "rejected" ? "bg-destructive/10 text-destructive" : "bg-primary/10 text-primary"}`}>
+              {q.status}
+            </span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -51,19 +110,24 @@ export default function CardSwapPage() {
 function DepositTab() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const { restaurants, active, request } = useCards();
 
-  const depositedIds = new Set(myCreditedRestaurants.map((r) => r.id));
-  const availableRestaurants = mockRestaurants.filter((r) => !depositedIds.has(r.id));
+  const depositedIds = new Set(active.map((r) => r.id));
+  const availableRestaurants = restaurants.filter((r) => !depositedIds.has(r.id));
 
   const handleSubmit = () => {
     if (!selectedId) return;
-    const restaurant = mockRestaurants.find((r) => r.id === selectedId);
-    toast.success(`Card deposit request sent to ${restaurant?.name}`);
-    setSubmitted(true);
+    const restaurant = restaurants.find((r) => r.id === selectedId);
+    request.mutate({ to: selectedId }, {
+      onSuccess: () => {
+        toast.success(`Card deposit request sent to ${restaurant?.name}`);
+        setSubmitted(true);
+      },
+    });
   };
 
   if (submitted) {
-    const restaurant = mockRestaurants.find((r) => r.id === selectedId);
+    const restaurant = restaurants.find((r) => r.id === selectedId);
     return (
       <ScrollReveal className="px-5 pt-8">
         <div className="flex flex-col items-center rounded-2xl border border-accent/20 bg-accent/5 p-8 text-center">
@@ -101,13 +165,13 @@ function DepositTab() {
       </ScrollReveal>
 
       {/* Already deposited */}
-      {myCreditedRestaurants.length > 0 && (
+      {active.length > 0 && (
         <ScrollReveal className="px-5 pt-5" delay={120}>
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
-            Card already deposited ({myCreditedRestaurants.length})
+            Card already deposited ({active.length})
           </p>
           <div className="space-y-2">
-            {myCreditedRestaurants.map((r) => (
+            {active.map((r) => (
               <div key={r.id} className="flex items-center gap-3 rounded-xl border border-accent/20 bg-accent/5 p-3">
                 <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-muted">
                   <img src={r.image} alt={r.name} className="h-full w-full object-cover" />
@@ -133,7 +197,7 @@ function DepositTab() {
         {availableRestaurants.length === 0 ? (
           <ScrollReveal delay={180}>
             <div className="rounded-xl bg-card border border-border p-6 text-center text-sm text-muted-foreground">
-              You've deposited your card at all available restaurants.
+              {restaurants.length === 0 ? "No restaurants have joined yet." : "You've deposited your card at all available restaurants."}
             </div>
           </ScrollReveal>
         ) : (
@@ -151,7 +215,7 @@ function DepositTab() {
                   </div>
                   <div className="flex-1 text-left min-w-0">
                     <p className="font-medium text-sm truncate">{r.name}</p>
-                    <p className="text-xs text-muted-foreground">{r.cuisine} · {r.distance}</p>
+                    <p className="text-xs text-muted-foreground">{r.cuisine} · {r.address}</p>
                   </div>
                   {selectedId === r.id && <ArrowRight size={14} className="text-primary" />}
                 </button>
@@ -166,7 +230,8 @@ function DepositTab() {
         <ScrollReveal className="px-5 pt-5">
           <button
             onClick={handleSubmit}
-            className="w-full rounded-2xl bg-primary py-3 text-sm font-semibold text-primary-foreground shadow-lg active:scale-[0.98] transition-transform"
+            disabled={request.isPending}
+            className="w-full rounded-2xl bg-primary py-3 text-sm font-semibold text-primary-foreground shadow-lg active:scale-[0.98] transition-transform disabled:opacity-50"
           >
             Submit Deposit Request
           </button>
@@ -182,15 +247,21 @@ function SwapTab() {
   const [toId, setToId] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
-  const fromRestaurant = myCreditedRestaurants.find((r) => r.id === fromId);
-  const availableTo = myCreditedRestaurants.filter((r) => r.id !== fromId);
+  const { chosen, active, request } = useCards();
+
+  const fromRestaurant = active.find((r) => r.id === fromId);
+  const availableTo = chosen.filter((r) => r.id !== fromId);
 
   const handleSubmit = () => {
     if (!fromId || !toId) return;
-    const from = myCreditedRestaurants.find((r) => r.id === fromId);
-    const to = myCreditedRestaurants.find((r) => r.id === toId);
-    toast.success(`Swap request sent: ${from?.name} → ${to?.name}`);
-    setSubmitted(true);
+    const from = chosen.find((r) => r.id === fromId);
+    const to = chosen.find((r) => r.id === toId);
+    request.mutate({ to: toId, from: fromId }, {
+      onSuccess: () => {
+        toast.success(`Swap request sent: ${from?.name} → ${to?.name}`);
+        setSubmitted(true);
+      },
+    });
   };
 
   if (submitted) {
@@ -230,10 +301,10 @@ function SwapTab() {
         </div>
       </ScrollReveal>
 
-      {myCreditedRestaurants.length < 2 ? (
+      {active.length === 0 || chosen.length < 2 ? (
         <ScrollReveal className="px-5 pt-6" delay={140}>
           <div className="rounded-xl bg-card border border-border p-6 text-center text-sm text-muted-foreground">
-            You need to have your card deposited at least 2 restaurants to swap. Use the "Deposit Card" tab first.
+            You need to have used at least 2 restaurants to swap. Use the "Deposit Card" tab first.
           </div>
         </ScrollReveal>
       ) : (
@@ -244,7 +315,7 @@ function SwapTab() {
               <h2 className="font-display text-base font-semibold">1. Move card from</h2>
             </ScrollReveal>
             <div className="mt-3 space-y-2">
-              {myCreditedRestaurants.map((r, i) => (
+              {active.map((r, i) => (
                 <ScrollReveal key={r.id} delay={180 + i * 50}>
                   <button
                     onClick={() => { setFromId(r.id); if (toId === r.id) setToId(null); }}
@@ -301,9 +372,9 @@ function SwapTab() {
             <ScrollReveal className="px-5 pt-6">
               <div className="rounded-2xl border border-border bg-card p-4">
                 <div className="flex items-center justify-center gap-3 text-sm">
-                  <span className="font-medium">{myCreditedRestaurants.find((r) => r.id === fromId)?.name}</span>
+                  <span className="font-medium">{fromRestaurant?.name}</span>
                   <ArrowRight size={16} className="text-primary" />
-                  <span className="font-medium">{myCreditedRestaurants.find((r) => r.id === toId)?.name}</span>
+                  <span className="font-medium">{chosen.find((r) => r.id === toId)?.name}</span>
                 </div>
               </div>
               <button

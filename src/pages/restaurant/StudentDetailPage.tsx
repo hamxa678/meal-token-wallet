@@ -1,28 +1,31 @@
 import { useParams, useNavigate } from "react-router-dom";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { ArrowLeft, CreditCard, Coins, ShoppingBag, Calendar, CheckCircle2, XCircle, ArrowRightLeft } from "lucide-react";
-import { mockStudentCards, mockRestaurantOrders, mockTokenRedemptions } from "@/data/restaurantMock";
+import { useRedemptions, useRestaurantOrders, useRestaurantStudents } from "@/hooks/useData";
+import { initials } from "@/lib/platform";
 
 export default function StudentDetailPage() {
   const { studentId } = useParams();
   const navigate = useNavigate();
 
-  const student = mockStudentCards.find((c) => c.studentId === studentId);
+  const { data: students = [], isPending } = useRestaurantStudents();
+  const { data: orders = [] } = useRestaurantOrders();
+  const { data: redemptions = [] } = useRedemptions();
+  const student = students.find((c) => c.id === studentId);
 
   if (!student) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <p className="text-muted-foreground">Student not found</p>
+          <p className="text-muted-foreground">{isPending ? "Loading…" : "Student not found"}</p>
           <button onClick={() => navigate(-1)} className="mt-3 text-sm font-medium text-accent">Go back</button>
         </div>
       </div>
     );
   }
 
-  // Mock recent activities for this student
-  const recentOrders = mockRestaurantOrders.filter((o) => o.studentName === student.studentName);
-  const recentRedemptions = mockTokenRedemptions.filter((t) => t.studentName === student.studentName);
+  const recentOrders = orders.filter((o) => o.studentUuid === student.id);
+  const recentRedemptions = redemptions.filter((t) => t.studentUuid === student.id);
 
   const activities = [
     ...recentOrders.map((o) => ({
@@ -59,15 +62,16 @@ export default function StudentDetailPage() {
         <div className="mx-5 mt-3 rounded-2xl bg-card border border-border p-5">
           <div className="flex items-center gap-4">
             <div className="h-14 w-14 rounded-full bg-accent/10 flex items-center justify-center text-lg font-bold text-accent">
-              {student.studentName.split(" ").map((n) => n[0]).join("")}
+              {initials(student.studentName)}
             </div>
             <div className="flex-1">
               <h2 className="text-lg font-bold">{student.studentName}</h2>
               <p className="text-xs text-muted-foreground">{student.studentId}</p>
-              <p className="text-xs text-muted-foreground">{student.university}</p>
+              <p className="text-xs text-muted-foreground">{student.university} · {student.course}</p>
+              <p className="text-xs text-muted-foreground">{student.email}</p>
             </div>
             <span className={`text-[10px] font-medium px-2.5 py-1 rounded-full ${student.status === "active" ? "bg-accent/10 text-accent" : "bg-primary/10 text-primary"}`}>
-              {student.status === "active" ? "Active" : "Pending Swap"}
+              {student.status === "active" ? "Active" : student.status === "past" ? "Past" : "Pending Swap"}
             </span>
           </div>
 
@@ -79,7 +83,7 @@ export default function StudentDetailPage() {
             </div>
             <div className="rounded-xl bg-secondary/50 p-3 text-center">
               <Coins size={16} className="mx-auto text-primary mb-1" />
-              <p className="text-sm font-bold">{student.tokenBalance}</p>
+              <p className="text-sm font-bold">{student.totalTokensRedeemed}</p>
               <p className="text-[10px] text-muted-foreground">Tokens</p>
             </div>
             <div className="rounded-xl bg-secondary/50 p-3 text-center">
