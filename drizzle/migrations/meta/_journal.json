@@ -50,6 +50,13 @@
       "when": 1798680247966,
       "tag": "0006_limit_newuser_to_new_restaurants",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798680370277,
+      "tag": "0007_limit_restaurant_visibility",
+      "breakpoints": true
     }
   ]
 }

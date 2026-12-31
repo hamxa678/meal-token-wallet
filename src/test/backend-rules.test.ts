@@ -164,6 +164,25 @@ describe("access rules", () => {
     expect((await db.query("select * from restaurants where status <> 'active'")).rows.length).toBe(0);
   });
 
+  it("shows a suspended restaurant only to its owner and the admin", async () => {
+    const ADMIN = id(30);
+    await db.query("insert into auth.users (id, email) values ($1, 'viewer@platform.it')", [ADMIN]);
+    await db.query("insert into user_roles (user_id, role) values ($1, 'admin')", [ADMIN]);
+    const seenBy = async (user: string) => (await as<{ id: string }>(user, "select id from restaurants")).map((r) => r.id);
+
+    await db.query("update restaurants set status = 'suspended' where id = $1", [kebab]);
+    try {
+      expect(await seenBy(RAJ)).toContain(marco);
+      expect(await seenBy(RAJ)).not.toContain(kebab);
+      expect(await seenBy(MARCO_OWNER)).not.toContain(kebab);
+      expect(await seenBy(KEBAB_OWNER)).toContain(kebab);
+      expect(await seenBy(ADMIN)).toContain(kebab);
+    } finally {
+      await db.query("update restaurants set status = 'active' where id = $1", [kebab]);
+      await db.query("delete from user_roles where user_id = $1", [ADMIN]);
+    }
+  });
+
   it("makes only an invited, confirmed email an admin", async () => {
     await db.exec("insert into admin_invites values ('boss@platform.it')");
     await signUp(id(20), "intruder@x.it", { account_type: "admin" });
