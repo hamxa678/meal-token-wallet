@@ -1,6 +1,7 @@
 # Roadmap
 
 Completed:
+- Phone, tablet and desktop layouts, adaptive navigation, card grids and screen-fitting dialogs
 - Real Lovable Cloud accounts and protected student, restaurant and admin data
 - Student wallet, restaurant-specific credit, orders, gifts, card deposits and swaps
 - Restaurant menu, token logs, reports and 360 Welfare requests

@@ -74,16 +74,16 @@ function RequireRole({ role, children }: { role: Role; children: React.ReactNode
 }
 
 function AuthLayout({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto max-w-lg">{children}</div>;
+  return <div className="auth-shell mx-auto w-full max-w-lg md:my-10 md:rounded-3xl md:border md:border-border md:bg-card md:shadow-sm">{children}</div>;
 }
 
 function StudentLayout({ children }: { children: React.ReactNode }) {
   useLiveUpdates("student");
   return (
-    <div className="mx-auto max-w-lg">
+    <div className="workspace mx-auto w-full max-w-6xl">
+      <BottomNav />
       <IncomingInvites />
       {children}
-      <BottomNav />
     </div>
   );
 }
@@ -95,9 +95,9 @@ function RestaurantLayout({ children }: { children: React.ReactNode }) {
   const needsSubscription = ["/r/menu", "/r/tokens", "/r/cards", "/r/welfare"].includes(location.pathname);
   if (!access.isPending && access.data === false && needsSubscription) return <Navigate to="/r/subscription" replace />;
   return (
-    <div className="mx-auto max-w-lg">
-      {children}
+    <div className="workspace mx-auto w-full max-w-6xl">
       <RestaurantBottomNav />
+      {children}
     </div>
   );
 }
@@ -107,11 +107,11 @@ function AdminLayout({ children }: { children: React.ReactNode }) {
     <SidebarProvider>
       <div className="min-h-screen flex w-full">
         <AdminSidebar />
-        <div className="flex-1 flex flex-col">
+        <div className="min-w-0 flex-1 flex flex-col">
           <header className="h-12 flex items-center border-b border-border bg-card">
             <SidebarTrigger className="ml-2" />
           </header>
-          <main className="flex-1 overflow-auto">
+          <main className="admin-main min-w-0 flex-1">
             {children}
           </main>
         </div>

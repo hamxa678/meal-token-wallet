@@ -79,7 +79,7 @@ function SettingsForm({ initial }: { initial: PlatformSettings }) {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6">
       <div>
         <h1 className="font-display text-3xl font-bold tracking-tight">System Settings</h1>
         <p className="text-sm text-muted-foreground mt-1">Global platform configuration</p>

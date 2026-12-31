@@ -495,13 +495,13 @@ export default function RestaurantDetail() {
                         <div className="flex items-center gap-2">
                           {cart[item.id] ? (
                             <>
-                              <button aria-label={`Remove ${item.name}`} onClick={() => updateCart(item.id, -1)} className="flex h-7 w-7 items-center justify-center rounded-full bg-secondary active:scale-90">
+                              <button aria-label={`Remove ${item.name}`} onClick={() => updateCart(item.id, -1)} className="flex h-11 w-11 items-center justify-center rounded-full bg-secondary active:scale-90">
                                 <Minus size={14} />
                               </button>
                               <span className="w-5 text-center text-sm font-semibold tabular-nums">{cart[item.id]}</span>
                             </>
                           ) : null}
-                          <button aria-label={`Add ${item.name}`} onClick={() => updateCart(item.id, 1)} className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground active:scale-90">
+                          <button aria-label={`Add ${item.name}`} onClick={() => updateCart(item.id, 1)} className="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground active:scale-90">
                             <Plus size={14} />
                           </button>
                         </div>
@@ -516,14 +516,14 @@ export default function RestaurantDetail() {
 
       {/* Cart bar */}
       {cartCount > 0 && (
-        <div className="fixed bottom-20 left-0 right-0 z-40 px-5">
+        <div className="checkout-bar fixed left-0 right-0 z-40 mx-auto max-w-6xl px-5">
           <button
             aria-label="Place order"
             onClick={handleCheckout}
             disabled={action.isPending || buddyRequest === "pending" || !splitReady}
-            className="flex w-full items-center justify-between rounded-2xl bg-primary px-5 py-3.5 text-primary-foreground shadow-lg active:scale-[0.98] transition-transform disabled:opacity-60"
+            className="flex w-full items-center justify-between gap-3 rounded-2xl bg-primary px-5 py-3.5 text-primary-foreground shadow-lg active:scale-[0.98] transition-transform disabled:opacity-60"
           >
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <ShoppingBag size={18} />
               <span className="font-medium">
                 {cartCount} item{cartCount > 1 ? "s" : ""}
@@ -535,7 +535,7 @@ export default function RestaurantDetail() {
                 )}
               </span>
             </div>
-            <div className="text-right">
+            <div className="shrink-0 text-right">
               <span className="font-display text-lg font-bold tabular-nums">
                 €{yourShare.toFixed(2)}
               </span>

@@ -91,9 +91,69 @@
   body {
     @apply bg-background text-foreground antialiased;
     font-family: 'DM Sans', sans-serif;
+    min-width: 320px;
   }
   h1, h2, h3 {
     font-family: 'Fraunces', serif;
+  }
+}
+
+@layer components {
+  .workspace {
+    --bottom-navigation-height: 76px;
+    overflow-wrap: anywhere;
+  }
+  .workspace-nav {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .workspace > .min-h-screen {
+    min-height: 100dvh;
+    padding-bottom: calc(8rem + env(safe-area-inset-bottom, 0px));
+  }
+  .checkout-bar {
+    bottom: calc(var(--bottom-navigation-height) + env(safe-area-inset-bottom, 0px));
+  }
+  .admin-main {
+    overflow-wrap: anywhere;
+  }
+  .admin-main > div {
+    max-width: 1440px;
+    margin-inline: auto;
+  }
+  .workspace input, .workspace select, .workspace textarea,
+  .admin-main input, .admin-main select, .admin-main textarea,
+  .auth-shell input, .auth-shell select {
+    min-width: 0;
+  }
+  @media (max-width: 767px) {
+    input, select, textarea {
+      font-size: 16px !important;
+    }
+    .workspace button:not(.workspace-nav button) {
+      touch-action: manipulation;
+    }
+  }
+  @media (min-width: 768px) {
+    .workspace > .min-h-screen {
+      min-height: calc(100dvh - 76px);
+    }
+    .workspace > .min-h-screen > header,
+    .workspace > .min-h-screen > .reveal:first-child > div {
+      padding-top: 2rem;
+    }
+    .workspace h1 {
+      font-size: 2rem;
+      line-height: 1.2;
+    }
+    .workspace-nav {
+      padding-bottom: 0;
+    }
+    .checkout-bar {
+      bottom: 1.5rem;
+    }
+    .auth-shell .min-h-screen {
+      min-height: min(800px, calc(100dvh - 5rem));
+    }
   }
 }
 

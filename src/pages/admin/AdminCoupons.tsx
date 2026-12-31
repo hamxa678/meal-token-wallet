@@ -115,8 +115,8 @@ export default function AdminCoupons() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl font-bold tracking-tight">Coupons & Promotions</h1>
           <p className="text-sm text-muted-foreground mt-1">Manage promotional coupons for restaurant subscriptions</p>
@@ -146,7 +146,7 @@ export default function AdminCoupons() {
             {/* Applicable To */}
             <div>
               <label className="text-xs text-muted-foreground mb-1 block">Applicable To</label>
-              <div className="flex rounded-xl bg-secondary p-1 gap-1">
+              <div className="flex flex-wrap rounded-xl bg-secondary p-1 gap-1">
                 <button onClick={() => setForm({ ...form, applicableTo: "all", restaurantIds: [] })} className={`flex-1 rounded-lg py-2 text-xs font-medium transition-all ${form.applicableTo === "all" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>All Restaurants</button>
                 <button onClick={() => setForm({ ...form, applicableTo: "specific" })} className={`flex-1 rounded-lg py-2 text-xs font-medium transition-all ${form.applicableTo === "specific" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>Specific Restaurants</button>
               </div>
@@ -179,20 +179,20 @@ export default function AdminCoupons() {
         {coupons.map((c) => (
           <Card key={c.id}>
             <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
                     <Ticket size={18} className="text-primary" />
                   </div>
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-2">
                       <p className="text-sm font-bold font-mono">{c.code}</p>
                       <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${statusColors[c.shownStatus]}`}>{c.shownStatus}</span>
                     </div>
                     <p className="text-xs text-muted-foreground">{c.description}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                   <button
                     onClick={() => action.mutate(async () => { await must(supabase.from("coupons").update({ status: c.status === "active" ? "disabled" : "active" }).eq("id", c.id)); })}
                     className="rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-secondary"
@@ -203,7 +203,7 @@ export default function AdminCoupons() {
                   <button onClick={() => deleteCoupon(c.id)} className="p-1.5 rounded-lg hover:bg-secondary transition-colors text-destructive"><Trash2 size={14} /></button>
                 </div>
               </div>
-              <div className="grid grid-cols-4 gap-3 mt-3 pt-3 border-t border-border">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 pt-3 border-t border-border">
                 <div className="text-center">
                   <p className="text-xs font-bold text-primary">{c.discountPercent}%</p>
                   <p className="text-[10px] text-muted-foreground">Discount</p>

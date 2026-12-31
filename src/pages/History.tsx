@@ -27,7 +27,7 @@ export default function History() {
       </header>
 
       <ScrollReveal className="px-5 pt-3" delay={80}>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {filters.map((f) => (
             <button
               key={f}

@@ -29,7 +29,7 @@ export default function AdminDashboard() {
   ];
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6">
       <div>
         <h1 className="font-display text-3xl font-bold tracking-tight">Dashboard</h1>
         <p className="text-sm text-muted-foreground mt-1">Platform overview and key metrics</p>
@@ -43,7 +43,7 @@ export default function AdminDashboard() {
             onClick={stat.onClick}
           >
             <CardContent className="p-5">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-xs text-muted-foreground font-medium">{stat.label}</p>
                   <p className="text-2xl font-bold mt-1">{stat.value}</p>
@@ -66,7 +66,7 @@ export default function AdminDashboard() {
           <div className="space-y-3">
             {transactions.slice(0, 5).map((tx) => (
               <div key={tx.id} className="flex items-center justify-between py-2 border-b border-border last:border-0">
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
                   <div className={`w-2 h-2 rounded-full ${tx.status === "completed" ? "bg-accent" : tx.status === "failed" ? "bg-destructive" : "bg-primary"}`} />
                   <div>
                     <p className="text-sm font-medium">{tx.studentName}</p>

@@ -56,7 +56,7 @@ export default function AdminStudents() {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6">
       <div>
         <h1 className="font-display text-3xl font-bold tracking-tight">Students</h1>
         <p className="text-sm text-muted-foreground mt-1">Manage all registered students</p>
@@ -67,7 +67,7 @@ export default function AdminStudents() {
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input placeholder="Search by name, email, or ID..." value={search} onChange={(e) => setSearch(e.target.value)} className="rounded-xl pl-9" />
         </div>
-        <div className="flex rounded-xl bg-secondary p-1 gap-1">
+        <div className="flex flex-wrap rounded-xl bg-secondary p-1 gap-1">
           {(["all", "active", "suspended"] as const).map((f) => (
             <button key={f} onClick={() => setFilter(f)} className={`px-3 py-2 rounded-lg text-xs font-medium capitalize transition-all ${filter === f ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>
               {f}
@@ -80,9 +80,9 @@ export default function AdminStudents() {
         {filtered.map((s) => (
           <Card key={s.id}>
             <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-secondary flex items-center justify-center text-sm font-semibold">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 basis-full items-center gap-3 sm:basis-auto sm:flex-1">
+                  <div className="shrink-0 w-10 h-10 rounded-full bg-secondary flex items-center justify-center text-sm font-semibold">
                     {initials(s.name)}
                   </div>
                   <div>
@@ -91,7 +91,7 @@ export default function AdminStudents() {
                     <p className="text-xs text-muted-foreground">{s.studentId} · {s.university}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                   <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${s.status === "active" ? "bg-accent/10 text-accent" : "bg-destructive/10 text-destructive"}`}>{s.status}</span>
                   <button onClick={() => setViewingStudent(s)} className="p-1.5 rounded-lg hover:bg-secondary transition-colors"><Eye size={14} /></button>
                   <button onClick={() => setEditingStudent({ ...s })} className="p-1.5 rounded-lg hover:bg-secondary transition-colors"><Edit2 size={14} /></button>

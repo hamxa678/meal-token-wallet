@@ -14,15 +14,16 @@ export function BottomNav() {
   const location = useLocation();
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card/90 backdrop-blur-lg safe-area-bottom">
-      <div className="mx-auto flex max-w-lg items-center justify-around py-2">
+    <nav aria-label="Student navigation" className="workspace-nav fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-card/95 backdrop-blur-lg md:sticky md:top-0 md:border-b md:border-t-0">
+      <div className="mx-auto flex w-full max-w-6xl items-center justify-around px-1 py-2 md:justify-end md:gap-2 md:px-5 md:py-3">
+        <p className="mr-auto hidden font-display text-lg font-semibold lg:block">Student workspace</p>
         {links.map(({ to, icon: Icon, label }) => {
           const active = location.pathname === to;
           return (
             <RouterNavLink
               key={to}
               to={to}
-              className={`flex flex-col items-center gap-0.5 px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-xs md:flex-none md:flex-row md:gap-2 md:px-3 font-medium transition-colors ${
                 active ? "text-primary" : "text-muted-foreground hover:text-foreground"
               }`}
             >

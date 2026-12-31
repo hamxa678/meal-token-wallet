@@ -41,7 +41,7 @@ export default function AdminTransactions() {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6">
       <div>
         <h1 className="font-display text-3xl font-bold tracking-tight">Transactions</h1>
         <p className="text-sm text-muted-foreground mt-1">All platform transactions and financial reports</p>
@@ -77,14 +77,14 @@ export default function AdminTransactions() {
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <div className="flex rounded-xl bg-secondary p-1 gap-1">
+        <div className="flex flex-wrap rounded-xl bg-secondary p-1 gap-1">
           {(["all", "order", "token_redemption", "gift"] as const).map((f) => (
             <button key={f} onClick={() => setTypeFilter(f)} className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${typeFilter === f ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>
               {f === "all" ? "All Types" : typeLabels[f]}
             </button>
           ))}
         </div>
-        <div className="flex rounded-xl bg-secondary p-1 gap-1">
+        <div className="flex flex-wrap rounded-xl bg-secondary p-1 gap-1">
           {(["all", "completed", "failed", "pending", "cancelled"] as const).map((f) => (
             <button key={f} onClick={() => setStatusFilter(f)} className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-all ${statusFilter === f ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>
               {f}
@@ -97,8 +97,8 @@ export default function AdminTransactions() {
       <div className="space-y-2">
         {filtered.map((tx) => (
           <Card key={tx.id}>
-            <CardContent className="p-4 flex items-center justify-between">
-              <div className="flex items-center gap-3">
+            <CardContent className="p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-secondary flex items-center justify-center">
                   <ArrowLeftRight size={16} className="text-muted-foreground" />
                 </div>
@@ -107,7 +107,7 @@ export default function AdminTransactions() {
                   <p className="text-xs text-muted-foreground">{tx.restaurantName} · {tx.date}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
                 <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${typeColors[tx.type]}`}>{typeLabels[tx.type]}</span>
                 <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${statusColors[tx.status]}`}>{tx.status}</span>
                 <p className="text-sm font-semibold w-16 text-right">€{tx.amount.toFixed(2)}</p>

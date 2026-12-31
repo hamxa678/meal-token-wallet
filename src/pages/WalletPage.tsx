@@ -63,7 +63,7 @@ export default function WalletPage() {
         <ScrollReveal delay={260}>
           <h2 className="font-display text-lg font-semibold">Today's Tokens</h2>
         </ScrollReveal>
-        <div className="mt-3 space-y-3">
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
           <ScrollReveal delay={320}>
             <TokenCard label="Lunch Token" timeWindow={formatMealWindow(windows.lunch)} value={euro(lunchPrice)} status={lunch} />
           </ScrollReveal>

@@ -131,7 +131,7 @@ export default function SubscriptionPage() {
       )}
 
       {/* Plans */}
-      <div className="px-5 mt-4 space-y-3">
+      <div className="px-5 mt-4 grid gap-4 md:grid-cols-3">
         {plans.map((plan, i) => {
           const Icon = plan.icon;
           const isSelected = selectedPlan === plan.id;

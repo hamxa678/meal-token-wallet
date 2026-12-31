@@ -60,14 +60,14 @@ export default function Restaurants() {
       </ScrollReveal>
 
       {/* Grid */}
-      <div className="mt-4 grid grid-cols-2 gap-3 px-5">
+      <div className="mt-4 grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 px-5">
         {filtered.map((r, i) => (
           <ScrollReveal key={r.id} delay={200 + i * 60}>
             <RestaurantCard restaurant={r} onClick={() => navigate(`/restaurants/${r.id}`)} />
           </ScrollReveal>
         ))}
         {filtered.length === 0 && (
-          <ScrollReveal className="col-span-2 py-12 text-center text-muted-foreground">
+          <ScrollReveal className="col-span-full py-12 text-center text-muted-foreground">
             <p>
               {isPending ? "Loading…" : isError ? "Couldn't load restaurants." : restaurants.length === 0 ? "No restaurants have joined yet." : "No restaurants found. Try a different search."}
             </p>

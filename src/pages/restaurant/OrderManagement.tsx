@@ -74,16 +74,16 @@ export default function OrderManagement() {
       </ScrollReveal>
 
       {/* Orders */}
-      <div className="px-5 mt-4 space-y-3">
+      <div className="px-5 mt-4 grid gap-4 md:grid-cols-2">
         {filtered.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">No orders here yet.</p>}
         {filtered.map((order, i) => {
           const cfg = statusConfig[order.status];
           const Icon = cfg.icon;
           return (
             <ScrollReveal key={order.id} delay={80 + i * 40}>
-              <div className="rounded-2xl bg-card border border-border p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-2">
+              <div className="h-full rounded-2xl bg-card border border-border p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className={`flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full ${cfg.bg} ${cfg.color}`}>
                       <Icon size={12} /> {cfg.label}
                     </span>

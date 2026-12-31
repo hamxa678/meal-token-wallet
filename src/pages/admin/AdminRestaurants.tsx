@@ -61,7 +61,7 @@ export default function AdminRestaurants() {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6">
       <div>
         <h1 className="font-display text-3xl font-bold tracking-tight">Restaurants</h1>
         <p className="text-sm text-muted-foreground mt-1">Manage all registered restaurants</p>
@@ -73,7 +73,7 @@ export default function AdminRestaurants() {
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input placeholder="Search by name or email..." value={search} onChange={(e) => setSearch(e.target.value)} className="rounded-xl pl-9" />
         </div>
-        <div className="flex rounded-xl bg-secondary p-1 gap-1">
+        <div className="flex flex-wrap rounded-xl bg-secondary p-1 gap-1">
           {(["all", "active", "suspended", "pending"] as const).map((f) => (
             <button key={f} onClick={() => setFilter(f)} className={`px-3 py-2 rounded-lg text-xs font-medium capitalize transition-all ${filter === f ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>
               {f}
@@ -87,9 +87,9 @@ export default function AdminRestaurants() {
         {filtered.map((r) => (
           <Card key={r.id}>
             <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-secondary flex items-center justify-center">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 basis-full items-center gap-3 sm:basis-auto sm:flex-1">
+                  <div className="shrink-0 w-10 h-10 rounded-xl bg-secondary flex items-center justify-center">
                     <Store size={18} className="text-muted-foreground" />
                   </div>
                   <div>
@@ -98,7 +98,7 @@ export default function AdminRestaurants() {
                     <p className="text-xs text-muted-foreground">{r.cuisine} · {r.address}, {r.city}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                   <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${statusColors[r.status]}`}>{r.status}</span>
                   <button onClick={() => setViewingRestaurant(r)} className="p-1.5 rounded-lg hover:bg-secondary transition-colors" title="View"><Eye size={14} /></button>
                   <button onClick={() => setEditingRestaurant({ ...r })} className="p-1.5 rounded-lg hover:bg-secondary transition-colors" title="Edit"><Edit2 size={14} /></button>

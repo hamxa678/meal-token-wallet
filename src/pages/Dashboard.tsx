@@ -37,13 +37,13 @@ export default function Dashboard() {
       <header className="px-5 pt-12 pb-2">
         <ScrollReveal>
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm font-bold shadow-md">
                 {initials}
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">{greeting} 👋</p>
-                <h1 className="font-display text-2xl font-bold leading-tight tracking-tight">
+                <h1 className="font-display text-2xl font-bold leading-tight tracking-tight break-words">
                   Ciao, {firstName}
                 </h1>
               </div>
@@ -87,7 +87,7 @@ export default function Dashboard() {
         <ScrollReveal delay={160}>
           <h2 className="font-display text-lg font-semibold">Today's Tokens</h2>
         </ScrollReveal>
-        <div className="mt-3 grid grid-cols-2 gap-3">
+        <div className="mt-3 grid grid-cols-1 min-[400px]:grid-cols-2 gap-4">
           <ScrollReveal delay={220}>
             <TokenCard label="Lunch" timeWindow={formatMealWindow(windows.lunch)} value={euro(lunchPrice)} status={lunchStatus} />
           </ScrollReveal>
@@ -108,7 +108,7 @@ export default function Dashboard() {
           </div>
           <p className="mt-0.5 text-xs text-muted-foreground">Restaurants where you have your card or credit</p>
         </ScrollReveal>
-        <div className="mt-3 space-y-3">
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
           {credited.length === 0 && (
             <p className="rounded-2xl border border-border bg-card p-5 text-center text-sm text-muted-foreground">
               {isError ? "Couldn't load your restaurants." : isPending ? "Loading…" : "No restaurants yet. Deposit your card from the Card tab."}

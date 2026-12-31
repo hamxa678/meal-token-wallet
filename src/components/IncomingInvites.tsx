@@ -32,7 +32,7 @@ export function IncomingInvites() {
   if (!data || (data.invites.length === 0 && data.deliveries.length === 0)) return null;
 
   return (
-    <div className="fixed left-0 right-0 top-2 z-50 mx-auto max-h-[45vh] max-w-lg space-y-2 overflow-y-auto px-3">
+    <div className="fixed left-0 right-0 top-2 z-40 md:top-24 mx-auto max-h-[45vh] max-w-lg space-y-2 overflow-y-auto px-3">
       {data.invites.map((i) => (
         <div key={i.id} className="flex items-center gap-3 rounded-2xl border-2 border-primary/40 bg-card p-3 shadow-lg">
           {i.kind === "buddy" ? <Truck size={18} className="shrink-0 text-primary" /> : <Users size={18} className="shrink-0 text-primary" />}

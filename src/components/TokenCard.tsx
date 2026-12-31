@@ -20,7 +20,7 @@ export function TokenCard({ label, timeWindow, value, status }: TokenCardProps) 
 
   return (
     <div className="rounded-2xl border border-border bg-card p-4 shadow-sm transition-shadow hover:shadow-md">
-      <div className="flex items-start justify-between">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-sm font-medium text-muted-foreground">{label}</p>
           <p className="mt-1 font-display text-2xl font-semibold leading-tight tracking-tight">{value}</p>

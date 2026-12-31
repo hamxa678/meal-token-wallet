@@ -58,7 +58,7 @@ export default function RestaurantDashboard() {
       <Announcement />
 
       {/* Stats Grid */}
-      <div className="px-5 grid grid-cols-2 gap-3">
+      <div className="px-5 grid grid-cols-2 lg:grid-cols-4 gap-4">
         <ScrollReveal delay={60}>
           <div className="rounded-2xl bg-card border border-border p-4 shadow-sm">
             <div className="flex items-center gap-2 mb-2">
@@ -108,7 +108,7 @@ export default function RestaurantDashboard() {
             <h2 className="font-display text-lg font-semibold">Student Cards</h2>
             <button onClick={() => navigate("/r/students")} className="text-xs font-medium text-accent">View all →</button>
           </div>
-          <div className="space-y-2">
+          <div className="grid gap-3 md:grid-cols-2">
             {cards.length === 0 && <p className="rounded-xl bg-card border border-border p-4 text-center text-sm text-muted-foreground">No student cards yet.</p>}
             {cards.slice(0, 3).map((card) => (
               <button
@@ -142,7 +142,7 @@ export default function RestaurantDashboard() {
             <h2 className="font-display text-lg font-semibold">Recent Orders</h2>
             <button onClick={() => navigate("/r/orders")} className="text-xs font-medium text-accent">View all →</button>
           </div>
-          <div className="space-y-2">
+          <div className="grid gap-3 md:grid-cols-2">
             {orders.length === 0 && <p className="rounded-xl bg-card border border-border p-4 text-center text-sm text-muted-foreground">No orders yet.</p>}
             {orders.slice(0, 3).map((order) => {
               const statusColors: Record<string, string> = {
