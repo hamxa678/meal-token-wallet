@@ -158,7 +158,7 @@ export default function SubscriptionPage() {
             </div>
             <div className="flex gap-2">
               <Input
-                placeholder="Enter coupon code"
+                aria-label="Enter coupon code" placeholder="Enter coupon code"
                 value={couponCode}
                 onChange={(e) => { setCouponCode(e.target.value); setCouponError(""); setDiscount(0); }}
                 className="flex-1 rounded-xl"

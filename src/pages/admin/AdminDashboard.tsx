@@ -1,6 +1,6 @@
 import { Store, GraduationCap, ArrowLeftRight, Ticket, TrendingUp, AlertTriangle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useAdminCoupons, useAdminRestaurants, useAdminStudents, useAdminTransactions } from "@/hooks/useAdminData";
+import { useAdminCoupons, useAdminRestaurants, useAdminStudents, useAdminTransactions, usePlatformSummary } from "@/hooks/useAdminData";
 import { italianToday } from "@/lib/platform";
 import { useNavigate } from "react-router-dom";
 
@@ -11,12 +11,13 @@ export default function AdminDashboard() {
   const { data: transactions = [] } = useAdminTransactions();
   const { data: coupons = [] } = useAdminCoupons();
 
-  const activeRestaurants = restaurants.filter((r) => r.status === "active").length;
-  const pendingRestaurants = restaurants.filter((r) => r.status === "pending").length;
-  const activeStudents = students.filter((s) => s.status === "active").length;
-  const totalRevenue = restaurants.reduce((s, r) => s + r.totalRevenue, 0);
-  const failedTx = transactions.filter((t) => t.status === "failed").length;
-  const activeCoupons = coupons.filter((c) => c.status === "active" && (!c.valid_until || c.valid_until >= italianToday())).length;
+  const { data: summary } = usePlatformSummary();
+  const activeRestaurants = Number(summary?.active_restaurants ?? 0);
+  const pendingRestaurants = Number(summary?.pending_restaurants ?? 0);
+  const activeStudents = Number(summary?.active_students ?? 0);
+  const totalRevenue = Number(summary?.order_revenue ?? 0);
+  const failedTx = Number(summary?.failed_redemptions ?? 0);
+  const activeCoupons = Number(summary?.active_coupons ?? 0);
 
   const stats = [
     { label: "Active Restaurants", value: activeRestaurants, icon: Store, color: "text-accent", onClick: () => navigate("/admin/restaurants") },

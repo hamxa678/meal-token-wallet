@@ -139,20 +139,20 @@ export default function Signup() {
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">Personal Details</p>
                 <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-3">
-                    <input required placeholder="First name" value={studentForm.firstName} onChange={updateStudent("firstName")} className={inputClass} />
-                    <input required placeholder="Last name" value={studentForm.lastName} onChange={updateStudent("lastName")} className={inputClass} />
+                    <input required aria-label="First name" placeholder="First name" value={studentForm.firstName} onChange={updateStudent("firstName")} className={inputClass} />
+                    <input required aria-label="Last name" placeholder="Last name" value={studentForm.lastName} onChange={updateStudent("lastName")} className={inputClass} />
                   </div>
-                  <input required type="email" placeholder="Email address" value={studentForm.email} onChange={updateStudent("email")} className={inputClass} />
-                  <input type="tel" placeholder="Phone number (optional)" value={studentForm.phone} onChange={updateStudent("phone")} className={inputClass} />
-                  <input type="date" placeholder="Date of birth" value={studentForm.dateOfBirth} onChange={updateStudent("dateOfBirth")} className={inputClass} />
+                  <input required type="email" aria-label="Email address" placeholder="Email address" value={studentForm.email} onChange={updateStudent("email")} className={inputClass} />
+                  <input type="tel" aria-label="Phone number (optional)" placeholder="Phone number (optional)" value={studentForm.phone} onChange={updateStudent("phone")} className={inputClass} />
+                  <input type="date" aria-label="Date of birth" placeholder="Date of birth" value={studentForm.dateOfBirth} onChange={updateStudent("dateOfBirth")} className={inputClass} />
                 </div>
               </ScrollReveal>
               <ScrollReveal delay={160}>
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">University Details</p>
                 <div className="space-y-3">
-                  <input required placeholder="University name" value={studentForm.universityName} onChange={updateStudent("universityName")} className={inputClass} />
-                  <input required placeholder="Student ID / Matricola" value={studentForm.studentId} onChange={updateStudent("studentId")} className={inputClass} />
-                  <input required placeholder="Course / Degree" value={studentForm.course} onChange={updateStudent("course")} className={inputClass} />
+                  <input required aria-label="University name" placeholder="University name" value={studentForm.universityName} onChange={updateStudent("universityName")} className={inputClass} />
+                  <input required aria-label="Student ID / Matricola" placeholder="Student ID / Matricola" value={studentForm.studentId} onChange={updateStudent("studentId")} className={inputClass} />
+                  <input required aria-label="Course / Degree" placeholder="Course / Degree" value={studentForm.course} onChange={updateStudent("course")} className={inputClass} />
                   <select required value={studentForm.yearOfStudy} onChange={updateStudent("yearOfStudy")} className={inputClass}>
                     <option value="" disabled>Year of study</option>
                     <option value="1">1st Year</option>
@@ -170,17 +170,17 @@ export default function Signup() {
               <ScrollReveal delay={80}>
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">Restaurant Details</p>
                 <div className="space-y-3">
-                  <input required placeholder="Restaurant name" value={restForm.restaurantName} onChange={updateRest("restaurantName")} className={inputClass} />
-                  <input required placeholder="Owner full name" value={restForm.ownerName} onChange={updateRest("ownerName")} className={inputClass} />
-                  <input required type="email" placeholder="Email address" value={restForm.email} onChange={updateRest("email")} className={inputClass} />
-                  <input type="tel" placeholder="Phone number" value={restForm.phone} onChange={updateRest("phone")} className={inputClass} />
+                  <input required aria-label="Restaurant name" placeholder="Restaurant name" value={restForm.restaurantName} onChange={updateRest("restaurantName")} className={inputClass} />
+                  <input required aria-label="Owner full name" placeholder="Owner full name" value={restForm.ownerName} onChange={updateRest("ownerName")} className={inputClass} />
+                  <input required type="email" aria-label="Email address" placeholder="Email address" value={restForm.email} onChange={updateRest("email")} className={inputClass} />
+                  <input type="tel" aria-label="Phone number" placeholder="Phone number" value={restForm.phone} onChange={updateRest("phone")} className={inputClass} />
                 </div>
               </ScrollReveal>
               <ScrollReveal delay={160}>
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">Location & Type</p>
                 <div className="space-y-3">
-                  <input required placeholder="Full address" value={restForm.address} onChange={updateRest("address")} className={inputClass} />
-                  <input required placeholder="City" value={restForm.city} onChange={updateRest("city")} className={inputClass} />
+                  <input required aria-label="Full address" placeholder="Full address" value={restForm.address} onChange={updateRest("address")} className={inputClass} />
+                  <input required aria-label="City" placeholder="City" value={restForm.city} onChange={updateRest("city")} className={inputClass} />
                   <select required value={restForm.cuisineType} onChange={updateRest("cuisineType")} className={inputClass}>
                     <option value="" disabled>Type of cuisine</option>
                     <option value="italian">Italian</option>
@@ -191,8 +191,8 @@ export default function Signup() {
                     <option value="chinese">Chinese</option>
                     <option value="other">Other</option>
                   </select>
-                  <input type="number" placeholder="Seating capacity" value={restForm.seatingCapacity} onChange={updateRest("seatingCapacity")} className={inputClass} />
-                  <input placeholder="VAT / P.IVA number" value={restForm.vatNumber} onChange={updateRest("vatNumber")} className={inputClass} />
+                  <input type="number" aria-label="Seating capacity" placeholder="Seating capacity" value={restForm.seatingCapacity} onChange={updateRest("seatingCapacity")} className={inputClass} />
+                  <input aria-label="VAT / P.IVA number" placeholder="VAT / P.IVA number" value={restForm.vatNumber} onChange={updateRest("vatNumber")} className={inputClass} />
                 </div>
               </ScrollReveal>
             </>
@@ -206,7 +206,7 @@ export default function Signup() {
                 <input
                   required
                   type={showPassword ? "text" : "password"}
-                  placeholder="Password (min 6 characters)"
+                  aria-label="Password (min 6 characters)" placeholder="Password (min 6 characters)"
                   value={role === "student" ? studentForm.password : restForm.password}
                   onChange={role === "student" ? updateStudent("password") : updateRest("password")}
                   className={inputClass}
@@ -218,7 +218,7 @@ export default function Signup() {
               <input
                 required
                 type="password"
-                placeholder="Confirm password"
+                aria-label="Confirm password" placeholder="Confirm password"
                 value={role === "student" ? studentForm.confirmPassword : restForm.confirmPassword}
                 onChange={role === "student" ? updateStudent("confirmPassword") : updateRest("confirmPassword")}
                 className={inputClass}

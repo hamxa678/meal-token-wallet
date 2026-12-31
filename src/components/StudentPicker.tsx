@@ -31,6 +31,7 @@ export function StudentPicker({ onPick, exclude = [], placeholder = "Search by n
         type="text"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
+        aria-label={placeholder}
         placeholder={placeholder}
         className="w-full rounded-lg bg-secondary px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
       />

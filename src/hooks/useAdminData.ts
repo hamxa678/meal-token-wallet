@@ -143,3 +143,10 @@ export function useAdminCoupons() {
     queryFn: async () => (await must(supabase.from("coupons").select("*").order("created_at", { ascending: false }).order("id"))) ?? [],
   });
 }
+
+export function usePlatformSummary() {
+  return useQuery({
+    queryKey: ["platform-summary"],
+    queryFn: () => must(supabase.from("platform_summary").select("*").single()),
+  });
+}

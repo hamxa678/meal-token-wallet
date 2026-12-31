@@ -93,12 +93,12 @@ export default function MenuManagement() {
         <ScrollReveal>
           <div className="mx-5 mt-3 rounded-2xl bg-card border border-border p-4 space-y-3">
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{editId ? "Edit Item" : "New Item"}</p>
-            <input placeholder="Item name *" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputClass} />
+            <input aria-label="Item name *" placeholder="Item name *" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputClass} />
             <div className="grid grid-cols-2 gap-3">
-              <input type="number" step="0.5" placeholder="Price (€) *" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className={inputClass} />
-              <input placeholder="Category *" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className={inputClass} />
+              <input type="number" step="0.5" aria-label="Price (€) *" placeholder="Price (€) *" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className={inputClass} />
+              <input aria-label="Category *" placeholder="Category *" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className={inputClass} />
             </div>
-            <input placeholder="Description (optional)" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={inputClass} />
+            <input aria-label="Description (optional)" placeholder="Description (optional)" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={inputClass} />
             <div className="flex gap-2">
               <button onClick={editId ? saveEdit : handleAdd} className="flex-1 rounded-xl bg-accent py-2.5 text-sm font-semibold text-accent-foreground active:scale-[0.97] transition-transform">
                 {editId ? "Save Changes" : "Add to Menu"}
@@ -129,10 +129,10 @@ export default function MenuManagement() {
                   </div>
                   <div className="flex items-center gap-2 ml-3">
                     <span className="text-sm font-semibold whitespace-nowrap">€{item.price.toFixed(2)}</span>
-                    <button onClick={() => startEdit(item)} className="p-1.5 rounded-lg hover:bg-secondary text-muted-foreground active:scale-90 transition-all">
+                    <button aria-label={`Edit ${item.name}`} onClick={() => startEdit(item)} className="p-1.5 rounded-lg hover:bg-secondary text-muted-foreground active:scale-90 transition-all">
                       <Edit2 size={14} />
                     </button>
-                    <button onClick={() => handleDelete(item.id)} className="p-1.5 rounded-lg hover:bg-destructive/10 text-destructive active:scale-90 transition-all">
+                    <button aria-label={`Delete ${item.name}`} onClick={() => handleDelete(item.id)} className="p-1.5 rounded-lg hover:bg-destructive/10 text-destructive active:scale-90 transition-all">
                       <Trash2 size={14} />
                     </button>
                   </div>

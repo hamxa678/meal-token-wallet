@@ -8,3 +8,5 @@
 - [ ] Connect admin screens
 - [ ] Live alerts with sound
 - [ ] Real card scanning with AI
+
+- [ ] Connect test restaurant subscription payments (user approved)

@@ -71,7 +71,7 @@ export default function AdminLogin() {
               <label className="text-xs font-medium text-muted-foreground mb-1 block">Email</label>
               <Input
                 type="email"
-                placeholder="you@example.com"
+                aria-label="you@example.com" placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="rounded-xl"
@@ -83,7 +83,7 @@ export default function AdminLogin() {
               <div className="relative">
                 <Input
                   type={showPassword ? "text" : "password"}
-                  placeholder="••••••••"
+                  aria-label="••••••••" placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="rounded-xl pr-10"

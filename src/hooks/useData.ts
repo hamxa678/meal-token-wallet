@@ -243,3 +243,12 @@ export function useCardRequests() {
   });
   return { ...query, requests };
 }
+
+export function useRestaurantSummary() {
+  const { restaurant } = useAuth();
+  return useQuery({
+    queryKey: ["restaurant-summary", restaurant?.id],
+    enabled: !!restaurant,
+    queryFn: () => must(supabase.from("restaurant_summary").select("*").eq("restaurant_id", restaurant!.id).single()),
+  });
+}

@@ -3,7 +3,7 @@ import { ScrollReveal } from "@/components/ScrollReveal";
 import { Store, LogOut, CreditCard, Users, TrendingUp, AlertTriangle, Crown } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
-import { useCardRequests, useRedemptions, useRestaurantOrders, useRestaurantStudents } from "@/hooks/useData";
+import { useCardRequests, useRedemptions, useRestaurantOrders, useRestaurantStudents, useRestaurantSummary } from "@/hooks/useData";
 import { Announcement } from "@/components/Announcement";
 import { initials, italianToday } from "@/lib/platform";
 
@@ -15,15 +15,14 @@ export default function RestaurantDashboard() {
   const { data: redemptions = [] } = useRedemptions();
   const { requests } = useCardRequests();
 
+  const { data: summary } = useRestaurantSummary();
   const cards = students.filter((s) => s.cardActive);
-  const totalCredit = students.reduce((s, c) => s + c.creditBalance, 0);
-  const todayTokens = redemptions
-    .filter((t) => t.status === "success" && t.tokenDate === italianToday())
-    .reduce((s, t) => s + t.amount, 0);
-  const activeCards = cards.length;
-  const pendingRequests = requests.filter((r) => r.status === "pending").length;
-  const activeOrders = orders.filter((o) => o.status !== "completed").length;
-  const failedRedemptions = redemptions.filter((t) => t.status === "failed" && t.tokenDate === italianToday()).length;
+  const totalCredit = Number(summary?.credit_held ?? 0);
+  const todayTokens = Number(summary?.tokens_today ?? 0);
+  const activeCards = Number(summary?.cards_held ?? 0);
+  const pendingRequests = Number(summary?.pending_cards ?? 0);
+  const activeOrders = Number(summary?.active_orders ?? 0);
+  const failedRedemptions = Number(summary?.failed_today ?? 0);
 
   const handleLogout = async () => {
     await signOut();

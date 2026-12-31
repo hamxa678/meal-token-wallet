@@ -242,7 +242,7 @@ export default function GiftPage() {
                       step="0.50"
                       value={amount}
                       onChange={(e) => setAmount(e.target.value)}
-                      placeholder="0.00"
+                      aria-label="0.00" placeholder="0.00"
                       className="w-full rounded-xl border border-border bg-card py-2.5 pl-8 pr-4 text-sm tabular-nums placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                     />
                   </div>
@@ -330,7 +330,7 @@ export default function GiftPage() {
                 step="0.50"
                 value={requestAmount}
                 onChange={(e) => setRequestAmount(e.target.value)}
-                placeholder="0.00"
+                aria-label="0.00" placeholder="0.00"
                 className="w-full rounded-xl border border-border bg-card py-2.5 pl-8 pr-4 text-sm tabular-nums placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
               />
             </div>

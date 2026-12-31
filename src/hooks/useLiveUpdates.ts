@@ -76,8 +76,8 @@ export function useLiveUpdates(kind: "student" | "restaurant") {
     for (const [table, column, onChange] of kind === "student" ? studentWatches : restaurantWatches) {
       for (const event of ["INSERT", "UPDATE"] as const) {
         channel = channel.on(
-          "postgres_changes" as "system",
-          { event, schema: "public", table, filter: `${column}=eq.${id}` } as never,
+          "postgres_changes",
+          { event, schema: "public", table, filter: `${column}=eq.${id}` },
           (payload: unknown) => {
             onChange?.((payload as { new: Row }).new, event === "INSERT");
             refresh();
@@ -85,7 +85,13 @@ export function useLiveUpdates(kind: "student" | "restaurant") {
         );
       }
     }
-    channel.subscribe();
+    let connected = false;
+    channel.subscribe((status) => {
+      if (status === "SUBSCRIBED") {
+        if (connected) refresh();
+        connected = true;
+      }
+    });
     return () => {
       window.clearTimeout(timer);
       supabase.removeChannel(channel);

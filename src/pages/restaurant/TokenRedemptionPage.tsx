@@ -175,7 +175,7 @@ export default function TokenRedemptionPage() {
                 <div className="relative flex-1">
                   <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                   <Input
-                    placeholder="Type student name or ID…"
+                    aria-label="Type student name or ID…" placeholder="Type student name or ID…"
                     value={searchQuery}
                     onChange={(e) => {
                       setSearchQuery(e.target.value);
@@ -270,7 +270,7 @@ export default function TokenRedemptionPage() {
               <div>
                 <label className="text-xs text-muted-foreground mb-1 block">Failure Reason</label>
                 <Input
-                  placeholder="e.g. POS terminal offline"
+                  aria-label="e.g. POS terminal offline" placeholder="e.g. POS terminal offline"
                   value={redeemMessage}
                   onChange={(e) => setRedeemMessage(e.target.value)}
                   className="rounded-xl"

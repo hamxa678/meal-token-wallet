@@ -75,11 +75,11 @@ export default function Login() {
 
       <form onSubmit={handleLogin} className="space-y-4">
         <ScrollReveal delay={80}>
-          <input required type="email" placeholder="Email address" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
+          <input required type="email" aria-label="Email address" placeholder="Email address" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
         </ScrollReveal>
         <ScrollReveal delay={140}>
           <div className="relative">
-            <input required type={showPassword ? "text" : "password"} placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} />
+            <input required type={showPassword ? "text" : "password"} aria-label="Password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} />
             <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground active:scale-90">
               {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>

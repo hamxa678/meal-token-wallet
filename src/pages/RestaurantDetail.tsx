@@ -365,7 +365,7 @@ export default function RestaurantDetail() {
                 {/* Buddy search */}
                 {buddyRequest === "selecting" && (
                   <div className="mt-3">
-                    <StudentPicker onPick={handleSendBuddyRequest} placeholder="Search buddy by name or ID…" />
+                    <StudentPicker onPick={handleSendBuddyRequest} aria-label="Search buddy by name or ID…" placeholder="Search buddy by name or ID…" />
                     <button
                       onClick={() => setChoosingBuddy(false)}
                       className="mt-2 w-full rounded-lg bg-secondary py-2 text-xs font-medium text-muted-foreground active:scale-[0.98]"
@@ -438,7 +438,7 @@ export default function RestaurantDetail() {
                           step="0.5"
                           value={buddyTip}
                           onChange={(e) => setBuddyTip(e.target.value)}
-                          placeholder="0.00"
+                          aria-label="0.00" placeholder="0.00"
                           className="flex-1 rounded-lg bg-background border border-border px-3 py-2 text-sm font-medium tabular-nums placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
                         />
                       </div>
@@ -495,13 +495,13 @@ export default function RestaurantDetail() {
                         <div className="flex items-center gap-2">
                           {cart[item.id] ? (
                             <>
-                              <button onClick={() => updateCart(item.id, -1)} className="flex h-7 w-7 items-center justify-center rounded-full bg-secondary active:scale-90">
+                              <button aria-label={`Remove ${item.name}`} onClick={() => updateCart(item.id, -1)} className="flex h-7 w-7 items-center justify-center rounded-full bg-secondary active:scale-90">
                                 <Minus size={14} />
                               </button>
                               <span className="w-5 text-center text-sm font-semibold tabular-nums">{cart[item.id]}</span>
                             </>
                           ) : null}
-                          <button onClick={() => updateCart(item.id, 1)} className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground active:scale-90">
+                          <button aria-label={`Add ${item.name}`} onClick={() => updateCart(item.id, 1)} className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground active:scale-90">
                             <Plus size={14} />
                           </button>
                         </div>
@@ -518,6 +518,7 @@ export default function RestaurantDetail() {
       {cartCount > 0 && (
         <div className="fixed bottom-20 left-0 right-0 z-40 px-5">
           <button
+            aria-label="Place order"
             onClick={handleCheckout}
             disabled={action.isPending || buddyRequest === "pending" || !splitReady}
             className="flex w-full items-center justify-between rounded-2xl bg-primary px-5 py-3.5 text-primary-foreground shadow-lg active:scale-[0.98] transition-transform disabled:opacity-60"

@@ -59,6 +59,13 @@ export type Database = {
             foreignKeyName: "card_placements_restaurant_id_fkey"
             columns: ["restaurant_id"]
             isOneToOne: false
+            referencedRelation: "restaurant_summary"
+            referencedColumns: ["restaurant_id"]
+          },
+          {
+            foreignKeyName: "card_placements_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
             referencedRelation: "restaurants"
             referencedColumns: ["id"]
           },
@@ -138,6 +145,13 @@ export type Database = {
             foreignKeyName: "card_requests_from_restaurant_id_fkey"
             columns: ["from_restaurant_id"]
             isOneToOne: false
+            referencedRelation: "restaurant_summary"
+            referencedColumns: ["restaurant_id"]
+          },
+          {
+            foreignKeyName: "card_requests_from_restaurant_id_fkey"
+            columns: ["from_restaurant_id"]
+            isOneToOne: false
             referencedRelation: "restaurants"
             referencedColumns: ["id"]
           },
@@ -146,6 +160,13 @@ export type Database = {
             columns: ["restaurant_id"]
             isOneToOne: false
             referencedRelation: "admin_restaurant_stats"
+            referencedColumns: ["restaurant_id"]
+          },
+          {
+            foreignKeyName: "card_requests_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurant_summary"
             referencedColumns: ["restaurant_id"]
           },
           {
@@ -208,6 +229,13 @@ export type Database = {
             columns: ["restaurant_id"]
             isOneToOne: false
             referencedRelation: "admin_restaurant_stats"
+            referencedColumns: ["restaurant_id"]
+          },
+          {
+            foreignKeyName: "coupon_redemptions_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurant_summary"
             referencedColumns: ["restaurant_id"]
           },
           {
@@ -363,6 +391,13 @@ export type Database = {
             foreignKeyName: "gift_requests_restaurant_id_fkey"
             columns: ["restaurant_id"]
             isOneToOne: false
+            referencedRelation: "restaurant_summary"
+            referencedColumns: ["restaurant_id"]
+          },
+          {
+            foreignKeyName: "gift_requests_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
             referencedRelation: "restaurants"
             referencedColumns: ["id"]
           },
@@ -423,6 +458,13 @@ export type Database = {
             columns: ["restaurant_id"]
             isOneToOne: false
             referencedRelation: "admin_restaurant_stats"
+            referencedColumns: ["restaurant_id"]
+          },
+          {
+            foreignKeyName: "ledger_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurant_summary"
             referencedColumns: ["restaurant_id"]
           },
           {
@@ -493,6 +535,13 @@ export type Database = {
             columns: ["restaurant_id"]
             isOneToOne: false
             referencedRelation: "admin_restaurant_stats"
+            referencedColumns: ["restaurant_id"]
+          },
+          {
+            foreignKeyName: "menu_items_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurant_summary"
             referencedColumns: ["restaurant_id"]
           },
           {
@@ -575,6 +624,13 @@ export type Database = {
             columns: ["restaurant_id"]
             isOneToOne: false
             referencedRelation: "admin_restaurant_stats"
+            referencedColumns: ["restaurant_id"]
+          },
+          {
+            foreignKeyName: "order_invites_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurant_summary"
             referencedColumns: ["restaurant_id"]
           },
           {
@@ -690,6 +746,13 @@ export type Database = {
             foreignKeyName: "orders_restaurant_id_fkey"
             columns: ["restaurant_id"]
             isOneToOne: false
+            referencedRelation: "restaurant_summary"
+            referencedColumns: ["restaurant_id"]
+          },
+          {
+            foreignKeyName: "orders_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
             referencedRelation: "restaurants"
             referencedColumns: ["id"]
           },
@@ -738,6 +801,19 @@ export type Database = {
           id?: boolean
           lunch_token_price?: number
           platform_fee_percent?: number
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id: string
+        }
+        Update: {
+          id?: string
         }
         Relationships: []
       }
@@ -791,6 +867,13 @@ export type Database = {
             columns: ["restaurant_id"]
             isOneToOne: false
             referencedRelation: "admin_restaurant_stats"
+            referencedColumns: ["restaurant_id"]
+          },
+          {
+            foreignKeyName: "redemptions_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurant_summary"
             referencedColumns: ["restaurant_id"]
           },
           {
@@ -870,6 +953,13 @@ export type Database = {
             foreignKeyName: "restaurant_details_restaurant_id_fkey"
             columns: ["restaurant_id"]
             isOneToOne: true
+            referencedRelation: "restaurant_summary"
+            referencedColumns: ["restaurant_id"]
+          },
+          {
+            foreignKeyName: "restaurant_details_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: true
             referencedRelation: "restaurants"
             referencedColumns: ["id"]
           },
@@ -907,7 +997,15 @@ export type Database = {
           owner_id?: string
           status?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "restaurants_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       students: {
         Row: {
@@ -956,7 +1054,15 @@ export type Database = {
           university?: string
           year_of_study?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "students_id_fkey"
+            columns: ["id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {
@@ -1036,6 +1142,13 @@ export type Database = {
             foreignKeyName: "welfare_requests_restaurant_id_fkey"
             columns: ["restaurant_id"]
             isOneToOne: false
+            referencedRelation: "restaurant_summary"
+            referencedColumns: ["restaurant_id"]
+          },
+          {
+            foreignKeyName: "welfare_requests_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
             referencedRelation: "restaurants"
             referencedColumns: ["id"]
           },
@@ -1100,7 +1213,15 @@ export type Database = {
           student_id?: string | null
           total_spent?: never
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "students_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       balances: {
         Row: {
@@ -1115,6 +1236,13 @@ export type Database = {
             columns: ["restaurant_id"]
             isOneToOne: false
             referencedRelation: "admin_restaurant_stats"
+            referencedColumns: ["restaurant_id"]
+          },
+          {
+            foreignKeyName: "ledger_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurant_summary"
             referencedColumns: ["restaurant_id"]
           },
           {
@@ -1147,6 +1275,18 @@ export type Database = {
           },
         ]
       }
+      platform_summary: {
+        Row: {
+          active_coupons: number | null
+          active_restaurants: number | null
+          active_students: number | null
+          failed_redemptions: number | null
+          order_revenue: number | null
+          pending_restaurants: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       restaurant_students: {
         Row: {
           balance: number | null
@@ -1166,6 +1306,45 @@ export type Database = {
           university: string | null
         }
         ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "students_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      restaurant_summary: {
+        Row: {
+          active_orders: number | null
+          cards_held: number | null
+          credit_held: number | null
+          failed_today: number | null
+          pending_cards: number | null
+          restaurant_id: string | null
+          tokens_today: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          active_orders?: never
+          cards_held?: never
+          credit_held?: never
+          failed_today?: never
+          pending_cards?: never
+          restaurant_id?: string | null
+          tokens_today?: never
+        }
+        Update: {
+          active_orders?: never
+          cards_held?: never
+          credit_held?: never
+          failed_today?: never
+          pending_cards?: never
+          restaurant_id?: string | null
+          tokens_today?: never
+        }
         Relationships: []
       }
     }

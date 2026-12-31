@@ -108,6 +108,8 @@ describe("money and token rules", () => {
     await one(RAJ, order, [marco, items, [inv]]);
     expect(await balance(RAJ, marco)).toBeCloseTo(5.5);
     expect(await balance(MATTEO, marco)).toBeCloseTo(1.6);
+    await expect(one(RAJ, order, [marco, items, [inv]])).rejects.toThrow(/accept first/);
+    expect(await balance(MATTEO, marco)).toBeCloseTo(1.6);
   });
 
   it("pays the buddy tip in that restaurant's credit once the order is handed over", async () => {
