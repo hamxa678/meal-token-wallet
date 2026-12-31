@@ -252,3 +252,11 @@ export function useRestaurantSummary() {
     queryFn: () => must(supabase.from("restaurant_summary").select("*").eq("restaurant_id", restaurant!.id).single()),
   });
 }
+
+export function useRestaurantAccess() {
+  const { restaurant } = useAuth();
+  return useQuery({
+    queryKey: ['restaurant-access', restaurant?.id], enabled: !!restaurant,
+    queryFn: () => must(supabase.rpc('can_manage_restaurant')),
+  });
+}

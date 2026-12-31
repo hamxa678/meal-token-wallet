@@ -149,7 +149,7 @@ export default function AdminStudents() {
           {editingStudent && (
             <div className="space-y-3">
               <div><label className="text-xs text-muted-foreground mb-1 block">Name</label><Input value={editingStudent.name} onChange={(e) => setEditingStudent({ ...editingStudent, name: e.target.value })} className="rounded-xl" /></div>
-              <div><label className="text-xs text-muted-foreground mb-1 block">Email</label><Input value={editingStudent.email} onChange={(e) => setEditingStudent({ ...editingStudent, email: e.target.value })} className="rounded-xl" /></div>
+              <div><label className="text-xs text-muted-foreground mb-1 block">Contact email (not sign-in email)</label><Input value={editingStudent.email} onChange={(e) => setEditingStudent({ ...editingStudent, email: e.target.value })} className="rounded-xl" /></div>
               <div className="grid grid-cols-2 gap-3">
                 <div><label className="text-xs text-muted-foreground mb-1 block">University</label><Input value={editingStudent.university} onChange={(e) => setEditingStudent({ ...editingStudent, university: e.target.value })} className="rounded-xl" /></div>
                 <div><label className="text-xs text-muted-foreground mb-1 block">Course</label><Input value={editingStudent.course} onChange={(e) => setEditingStudent({ ...editingStudent, course: e.target.value })} className="rounded-xl" /></div>

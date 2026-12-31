@@ -24,6 +24,8 @@ Deno.serve(async (req) => {
   // Only restaurants scan cards; RLS lets each user read only their own restaurant id.
   const { data: restaurantId } = await db.rpc("my_restaurant_id");
   if (!restaurantId) return reply({ error: "Only restaurant accounts can scan cards" }, 403);
+  const { data: allowed } = await db.rpc("can_manage_restaurant");
+  if (!allowed) return reply({ error: "Choose a subscription or start your free month before scanning" }, 403);
 
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return reply({ error: "Send one card photo" }, 400);

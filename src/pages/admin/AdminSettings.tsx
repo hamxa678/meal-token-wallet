@@ -101,7 +101,7 @@ function SettingsForm({ initial }: { initial: PlatformSettings }) {
               onChange={(e) => setSettings({ ...settings, platformFeePercent: Number(e.target.value) })}
               className="rounded-xl max-w-xs"
             />
-            <p className="text-[10px] text-muted-foreground mt-1">Applied to all restaurant transactions</p>
+            <p className="text-[10px] text-muted-foreground mt-1">Platform fee setting (automatic settlement is not connected yet)</p>
           </div>
         </CardContent>
       </Card>

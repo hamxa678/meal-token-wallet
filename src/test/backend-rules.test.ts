@@ -55,6 +55,7 @@ beforeAll(async () => {
   }
   marco = (await db.query<{ id: string }>("select id from restaurants where owner_id = $1", [MARCO_OWNER])).rows[0].id;
   kebab = (await db.query<{ id: string }>("select id from restaurants where owner_id = $1", [KEBAB_OWNER])).rows[0].id;
+  await db.query("update restaurant_details set subscription_status='trial', trial_ends_at='2099-01-01' where restaurant_id=any($1)", [[marco,kebab]]);
   pizza = (await one(MARCO_OWNER, "insert into menu_items (restaurant_id, name, price, category) values ($1, 'Pizza', 9, 'Pizza') returning id", [marco])).id;
   await italianTime("12:00");
   await deposit(RAJ, MARCO_OWNER, marco);
@@ -142,6 +143,7 @@ describe("money and token rules", () => {
   });
 
   it("gives NEWUSER one free month, to new restaurants only, once", async () => {
+    await db.query("update restaurant_details set subscription_status='none', trial_ends_at=null where restaurant_id=any($1)", [[marco,kebab]]);
     const { r } = await one(MARCO_OWNER, "select public.subscribe('professional', 'newuser') r");
     expect(r).toMatchObject({ status: "trial", amount_due: 0 });
     expect(r.trial_ends_at.startsWith("2026-07-11")).toBe(true);
@@ -170,5 +172,31 @@ describe("access rules", () => {
     expect(await admins()).toEqual([]);
     await db.query("update auth.users set email_confirmed_at = now() where id = $1", [id(21)]);
     expect(await admins()).toEqual([id(21)]);
+  });
+});
+
+describe("subscription payment access", () => {
+  it("requires paid or free-month access for restaurant writes", async () => {
+    await expect(as(KEBAB_OWNER, "insert into menu_items (restaurant_id,name,price,category) values ($1,'Test',1,'Food')", [kebab])).rejects.toThrow(/row-level security/);
+    await expect(redeem(KEBAB_OWNER, RAJ, "lunch", 4.3)).rejects.toThrow(/Choose a subscription/);
+  });
+  it("does not let a restaurant insert its own paid subscription", async () => {
+    await expect(as(KEBAB_OWNER, "insert into subscriptions (user_id,restaurant_id,paddle_subscription_id,paddle_customer_id,plan,price_id,product_id,status,environment,source_updated_at) values ($1,$2,'fake','fake','starter','fake','fake','active','live',now())", [KEBAB_OWNER,kebab])).rejects.toThrow(/permission denied/);
+    await expect(as(KEBAB_OWNER, "select apply_paid_subscription(gen_random_uuid(), '{}'::jsonb)")).rejects.toThrow(/permission denied/);
+  });
+  it("keeps test subscriptions separate, and ends access immediately on cancellation", async () => {
+    const { id: intent } = (await one(KEBAB_OWNER, "select * from begin_paid_checkout('starter','sandbox')"));
+    const payload = { subscription_id: "sub_test", customer_id: "ctm_test", plan: "starter", price_id: "restaurant_starter_monthly", product_id: "restaurant_starter", status: "active", period_end: "2099-01-01", updated_at: "2026-01-01" };
+    await db.query("select apply_paid_subscription($1,$2)", [intent,JSON.stringify(payload)]);
+    expect((await one(KEBAB_OWNER,"select can_manage_restaurant() allowed")).allowed).toBe(false);
+    const { id: live } = (await one(KEBAB_OWNER, "select * from begin_paid_checkout('starter','live')"));
+    await db.query("select apply_paid_subscription($1,$2)", [live,JSON.stringify({...payload,subscription_id:'sub_live'})]);
+    expect((await one(KEBAB_OWNER,"select can_manage_restaurant() allowed")).allowed).toBe(true);
+    await db.query("select apply_paid_subscription($1,$2)", [live,JSON.stringify({...payload,subscription_id:'sub_live',status:'canceled',updated_at:'2026-01-02'})]);
+    expect((await one(KEBAB_OWNER,"select can_manage_restaurant() allowed")).allowed).toBe(false);
+    await expect(one(KEBAB_OWNER,"select check_coupon('NEWUSER')")).rejects.toThrow(/only for new restaurants/);
+    // A late notification cannot roll cancellation backwards.
+    await db.query("select apply_paid_subscription($1,$2)", [live,JSON.stringify({...payload,subscription_id:'sub_live'})]);
+    expect((await one(KEBAB_OWNER,"select can_manage_restaurant() allowed")).allowed).toBe(false);
   });
 });

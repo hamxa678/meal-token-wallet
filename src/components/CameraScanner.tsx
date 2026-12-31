@@ -123,6 +123,7 @@ export function CameraScannerDialog({
             </div>
           )}
         </div>
+        <p className="px-4 pt-3 text-xs text-muted-foreground">Capture &amp; Scan sends this photo to Lovable AI to read the student name and ID. Cover account numbers and other banking details first. The app does not save the photo.</p>
         <div className="p-4 flex gap-2">
           <button
             onClick={stopCamera}

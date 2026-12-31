@@ -27,6 +27,79 @@ export type Database = {
         }
         Relationships: []
       }
+      billing_intents: {
+        Row: {
+          coupon_id: string | null
+          created_at: string
+          discount_percent: number
+          environment: string
+          id: string
+          plan: string
+          restaurant_id: string
+          transaction_id: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          coupon_id?: string | null
+          created_at?: string
+          discount_percent?: number
+          environment: string
+          id?: string
+          plan: string
+          restaurant_id: string
+          transaction_id?: string | null
+          user_id: string
+        }
+        Update: {
+          coupon_id?: string | null
+          created_at?: string
+          discount_percent?: number
+          environment?: string
+          id?: string
+          plan?: string
+          restaurant_id?: string
+          transaction_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_intents_coupon_id_fkey"
+            columns: ["coupon_id"]
+            isOneToOne: false
+            referencedRelation: "coupons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "billing_intents_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "admin_restaurant_stats"
+            referencedColumns: ["restaurant_id"]
+          },
+          {
+            foreignKeyName: "billing_intents_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurant_summary"
+            referencedColumns: ["restaurant_id"]
+          },
+          {
+            foreignKeyName: "billing_intents_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "billing_intents_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       card_placements: {
         Row: {
           active: boolean
@@ -1064,6 +1137,87 @@ export type Database = {
           },
         ]
       }
+      subscriptions: {
+        Row: {
+          cancel_at_period_end: boolean
+          created_at: string
+          current_period_end: string | null
+          environment: string
+          id: string
+          paddle_customer_id: string
+          paddle_subscription_id: string
+          plan: string
+          price_id: string
+          product_id: string
+          restaurant_id: string
+          source_updated_at: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          cancel_at_period_end?: boolean
+          created_at?: string
+          current_period_end?: string | null
+          environment: string
+          id?: string
+          paddle_customer_id: string
+          paddle_subscription_id: string
+          plan: string
+          price_id: string
+          product_id: string
+          restaurant_id: string
+          source_updated_at: string
+          status: string
+          user_id: string
+        }
+        Update: {
+          cancel_at_period_end?: boolean
+          created_at?: string
+          current_period_end?: string | null
+          environment?: string
+          id?: string
+          paddle_customer_id?: string
+          paddle_subscription_id?: string
+          plan?: string
+          price_id?: string
+          product_id?: string
+          restaurant_id?: string
+          source_updated_at?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscriptions_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "admin_restaurant_stats"
+            referencedColumns: ["restaurant_id"]
+          },
+          {
+            foreignKeyName: "subscriptions_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurant_summary"
+            referencedColumns: ["restaurant_id"]
+          },
+          {
+            foreignKeyName: "subscriptions_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           role: Database["public"]["Enums"]["app_role"]
@@ -1397,6 +1551,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      _paid_restaurant_id: { Args: Record<PropertyKey, never>; Returns: string }
       _restaurant_id: { Args: Record<PropertyKey, never>; Returns: string }
       _student: {
         Args: Record<PropertyKey, never>
@@ -1433,6 +1588,34 @@ export type Database = {
       }
       advance_order: { Args: { p_id: string }; Returns: string }
       app_now: { Args: Record<PropertyKey, never>; Returns: string }
+      apply_paid_subscription: {
+        Args: { p_data: Json; p_intent: string }
+        Returns: undefined
+      }
+      begin_paid_checkout: {
+        Args: { p_coupon?: string; p_environment: string; p_plan: string }
+        Returns: {
+          coupon_id: string | null
+          created_at: string
+          discount_percent: number
+          environment: string
+          id: string
+          plan: string
+          restaurant_id: string
+          transaction_id: string | null
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "billing_intents"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      can_manage_restaurant: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       cancel_order_invite: { Args: { p_id: string }; Returns: undefined }
       cancel_welfare_request: { Args: { p_id: string }; Returns: undefined }
       check_coupon: { Args: { p_code: string }; Returns: number }
@@ -1509,6 +1692,7 @@ export type Database = {
         Args: { p_approve: boolean; p_id: string }
         Returns: undefined
       }
+      restaurant_has_access: { Args: { p_id: string }; Returns: boolean }
       rome_today: { Args: Record<PropertyKey, never>; Returns: string }
       search_students: {
         Args: { p_query: string }

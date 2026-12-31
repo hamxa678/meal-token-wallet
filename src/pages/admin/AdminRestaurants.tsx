@@ -163,7 +163,7 @@ export default function AdminRestaurants() {
                 <Input value={editingRestaurant.name} onChange={(e) => setEditingRestaurant({ ...editingRestaurant, name: e.target.value })} className="rounded-xl" />
               </div>
               <div>
-                <label className="text-xs text-muted-foreground mb-1 block">Email</label>
+                <label className="text-xs text-muted-foreground mb-1 block">Contact email (not sign-in email)</label>
                 <Input value={editingRestaurant.email} onChange={(e) => setEditingRestaurant({ ...editingRestaurant, email: e.target.value })} className="rounded-xl" />
               </div>
               <div>

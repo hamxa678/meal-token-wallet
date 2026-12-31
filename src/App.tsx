@@ -9,6 +9,7 @@ import { AdminSidebar } from "@/components/AdminSidebar";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { IncomingInvites } from "@/components/IncomingInvites";
 import { AuthProvider, useAuth, type Role } from "@/hooks/useAuth";
+import { useRestaurantAccess } from "@/hooks/useData";
 import { useLiveUpdates } from "@/hooks/useLiveUpdates";
 import Dashboard from "./pages/Dashboard";
 import Restaurants from "./pages/Restaurants";
@@ -89,6 +90,10 @@ function StudentLayout({ children }: { children: React.ReactNode }) {
 
 function RestaurantLayout({ children }: { children: React.ReactNode }) {
   useLiveUpdates("restaurant");
+  const access = useRestaurantAccess();
+  const location = useLocation();
+  const needsSubscription = ["/r/menu", "/r/tokens", "/r/cards", "/r/welfare"].includes(location.pathname);
+  if (!access.isPending && access.data === false && needsSubscription) return <Navigate to="/r/subscription" replace />;
   return (
     <div className="mx-auto max-w-lg">
       {children}
