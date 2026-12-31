@@ -1628,6 +1628,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      cancel_order: { Args: { p_id: string }; Returns: undefined }
       cancel_order_invite: { Args: { p_id: string }; Returns: undefined }
       cancel_welfare_request: { Args: { p_id: string }; Returns: undefined }
       check_coupon: { Args: { p_code: string }; Returns: number }

@@ -150,6 +150,31 @@ describe("money and token rules", () => {
     await expect(one(MARCO_OWNER, "select public.log_redemption($1, $2, 'dinner', 1, true)", [rid, RAJ])).rejects.toThrow(/already been spent/);
   });
 
+  it("cancels an active order and refunds every payer exactly once", async () => {
+    await db.query("insert into ledger (student_id, restaurant_id, kind, amount, description) values ($1, $2, 'token_credit', 10, 'Cancellation test credit'), ($3, $2, 'token_credit', 10, 'Cancellation test credit')", [RAJ, marco, MATTEO]);
+    const rajBefore = await balance(RAJ, marco);
+    const matteoBefore = await balance(MATTEO, marco);
+    const { create_order_invite: inv } = await one(RAJ, "select public.create_order_invite('split', $1, $2, 4.5)", [MATTEO, marco]);
+    await as(MATTEO, "select public.respond_order_invite($1, true)", [inv]);
+    const { r } = await one(RAJ, "select public.place_order($1, $2, $3) r", [marco, JSON.stringify([{ id: pizza, qty: 1 }]), [inv]]);
+
+    await expect(one(KEBAB_OWNER, "select public.cancel_order($1)", [r.order_id])).rejects.toThrow(/Order not found/);
+    await as(MARCO_OWNER, "select public.cancel_order($1)", [r.order_id]);
+    expect(await balance(RAJ, marco)).toBeCloseTo(rajBefore);
+    expect(await balance(MATTEO, marco)).toBeCloseTo(matteoBefore);
+    const refunds = (await db.query<{ amount: string }>("select amount from ledger where order_id = $1 and kind = 'order_refund'", [r.order_id])).rows;
+    expect(refunds).toHaveLength(2);
+    expect(refunds.reduce((sum, row) => sum + Number(row.amount), 0)).toBeCloseTo(9);
+    expect((await one(RAJ, "select status from orders where id = $1", [r.order_id])).status).toBe("cancelled");
+    await expect(one(MARCO_OWNER, "select public.cancel_order($1)", [r.order_id])).rejects.toThrow(/Only active orders/);
+    await expect(one(MARCO_OWNER, "select public.advance_order($1)", [r.order_id])).rejects.toThrow(/has been cancelled/);
+  });
+
+  it("does not cancel a completed order", async () => {
+    const completed = (await db.query<{ id: string }>("select id from orders where restaurant_id = $1 and status = 'completed' order by created_at desc limit 1", [marco])).rows[0];
+    await expect(one(MARCO_OWNER, "select public.cancel_order($1)", [completed.id])).rejects.toThrow(/Only active orders/);
+  });
+
   it("moves a card only when both restaurants accept the swap", async () => {
     await deposit(RAJ, KEBAB_OWNER, kebab);
     const { request_card: req } = await one(RAJ, "select public.request_card($1, $2)", [kebab, marco]);

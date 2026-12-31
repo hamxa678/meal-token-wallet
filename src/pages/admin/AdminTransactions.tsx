@@ -7,7 +7,7 @@ import { useAdminTransactions } from "@/hooks/useAdminData";
 export default function AdminTransactions() {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | "order" | "token_redemption" | "gift">("all");
-  const [statusFilter, setStatusFilter] = useState<"all" | "completed" | "failed" | "pending">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "completed" | "failed" | "pending" | "cancelled">("all");
 
   const { data: transactions = [] } = useAdminTransactions();
 
@@ -31,6 +31,7 @@ export default function AdminTransactions() {
     completed: "bg-accent/10 text-accent",
     failed: "bg-destructive/10 text-destructive",
     pending: "bg-primary/10 text-primary",
+    cancelled: "bg-destructive/10 text-destructive",
   };
 
   const typeColors: Record<string, string> = {
@@ -84,7 +85,7 @@ export default function AdminTransactions() {
           ))}
         </div>
         <div className="flex rounded-xl bg-secondary p-1 gap-1">
-          {(["all", "completed", "failed", "pending"] as const).map((f) => (
+          {(["all", "completed", "failed", "pending", "cancelled"] as const).map((f) => (
             <button key={f} onClick={() => setStatusFilter(f)} className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-all ${statusFilter === f ? "bg-card text-foreground shadow-sm" : "text-muted-foreground"}`}>
               {f}
             </button>

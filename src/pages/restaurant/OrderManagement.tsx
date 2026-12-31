@@ -1,16 +1,27 @@
 import { useState } from "react";
 import { ScrollReveal } from "@/components/ScrollReveal";
-import { Clock, ChefHat, CheckCircle2, Package, Truck, ShieldCheck } from "lucide-react";
+import { Clock, ChefHat, CheckCircle2, Package, Truck, ShieldCheck, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useRestaurantOrders } from "@/hooks/useData";
 import { errorMessage, must } from "@/lib/platform";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function OrderManagement() {
   const queryClient = useQueryClient();
   const { data: orders = [] } = useRestaurantOrders();
-  const [filter, setFilter] = useState<"all" | "new" | "preparing" | "ready" | "completed">("all");
+  const [filter, setFilter] = useState<"all" | "new" | "preparing" | "ready" | "completed" | "cancelled">("all");
+  const [cancelTarget, setCancelTarget] = useState<string | null>(null);
 
   const filtered = filter === "all" ? orders : orders.filter((o) => o.status === filter);
 
@@ -22,11 +33,22 @@ export default function OrderManagement() {
   });
   const advanceStatus = (id: string) => advance.mutate(id);
 
+  const cancel = useMutation({
+    mutationFn: async (id: string) => must(supabase.rpc("cancel_order", { p_id: id })),
+    onSuccess: () => {
+      toast.success("Order cancelled and all credit refunded");
+      setCancelTarget(null);
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+    onSettled: () => queryClient.invalidateQueries(),
+  });
+
   const statusConfig: Record<string, { icon: typeof Clock; color: string; bg: string; label: string }> = {
     new: { icon: Clock, color: "text-primary", bg: "bg-primary/10", label: "New" },
     preparing: { icon: ChefHat, color: "text-[hsl(var(--token-pending))]", bg: "bg-[hsl(var(--token-pending))]/10", label: "Preparing" },
     ready: { icon: Package, color: "text-accent", bg: "bg-accent/10", label: "Ready" },
     completed: { icon: CheckCircle2, color: "text-muted-foreground", bg: "bg-secondary", label: "Done" },
+    cancelled: { icon: XCircle, color: "text-destructive", bg: "bg-destructive/10", label: "Cancelled" },
   };
 
   const nextLabel: Record<string, string> = { new: "Start Preparing", preparing: "Mark Ready", ready: "Complete" };
@@ -36,14 +58,14 @@ export default function OrderManagement() {
       <ScrollReveal>
         <div className="px-5 pt-14 pb-2">
           <h1 className="font-display text-2xl font-bold tracking-tight">Orders</h1>
-          <p className="text-sm text-muted-foreground mt-1">{orders.filter(o => o.status !== "completed").length} active orders</p>
+          <p className="text-sm text-muted-foreground mt-1">{orders.filter(o => o.status !== "completed" && o.status !== "cancelled").length} active orders</p>
         </div>
       </ScrollReveal>
 
       {/* Filter tabs */}
       <ScrollReveal delay={60}>
         <div className="px-5 mt-3 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-          {(["all", "new", "preparing", "ready", "completed"] as const).map((f) => (
+          {(["all", "new", "preparing", "ready", "completed", "cancelled"] as const).map((f) => (
             <button key={f} onClick={() => setFilter(f)} className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-all active:scale-[0.97] capitalize ${filter === f ? "bg-accent text-accent-foreground" : "bg-secondary text-muted-foreground"}`}>
               {f} {f !== "all" && `(${orders.filter(o => o.status === f).length})`}
             </button>
@@ -126,22 +148,64 @@ export default function OrderManagement() {
                   </div>
                 </div>
 
-                {order.status !== "completed" && (
-                  <button
-                    onClick={() => advanceStatus(order.id)}
-                    disabled={advance.isPending}
-                    className="mt-3 w-full rounded-xl py-2.5 text-xs font-semibold active:scale-[0.97] transition-transform bg-accent text-accent-foreground"
-                  >
-                    {order.buddyDelivery && order.status === "ready" && !order.buddyDelivery.verified
-                      ? "Confirm Code Match & Complete"
-                      : nextLabel[order.status]}
-                  </button>
+                {order.status !== "completed" && order.status !== "cancelled" && (
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      onClick={() => advanceStatus(order.id)}
+                      disabled={advance.isPending || cancel.isPending}
+                      className="flex-1 rounded-xl py-2.5 text-xs font-semibold active:scale-[0.97] transition-transform bg-accent text-accent-foreground disabled:opacity-60"
+                    >
+                      {order.buddyDelivery && order.status === "ready" && !order.buddyDelivery.verified
+                        ? "Confirm Code Match & Complete"
+                        : nextLabel[order.status]}
+                    </button>
+                    <button
+                      onClick={() => setCancelTarget(order.id)}
+                      disabled={advance.isPending || cancel.isPending}
+                      aria-label={`Cancel order for ${order.studentName}`}
+                      className="rounded-xl border border-destructive/30 px-3 py-2.5 text-xs font-semibold text-destructive active:scale-[0.97] transition-transform disabled:opacity-60"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+                {order.status === "cancelled" && (
+                  <p className="mt-3 text-xs font-medium text-destructive">Cancelled — all credit refunded.</p>
                 )}
               </div>
             </ScrollReveal>
           );
         })}
       </div>
+
+      <AlertDialog
+        open={cancelTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !cancel.isPending) setCancelTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancel this order?</AlertDialogTitle>
+            <AlertDialogDescription>
+              All credit paid for this order will be refunded, including split shares and any delivery tip. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={cancel.isPending}>Keep order</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={cancel.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={(event) => {
+                event.preventDefault();
+                if (cancelTarget) cancel.mutate(cancelTarget);
+              }}
+            >
+              {cancel.isPending ? "Cancelling…" : "Cancel order & refund"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -38,7 +38,7 @@ export interface AdminTransaction {
   restaurantName: string;
   amount: number;
   date: string;
-  status: "completed" | "failed" | "pending";
+  status: "completed" | "failed" | "pending" | "cancelled";
   at: string;
 }
 
@@ -119,7 +119,7 @@ export function useAdminTransactions() {
         ...orders!.map((o) => ({
           id: o.id, type: "order" as const, studentName: o.student_name, restaurantName: restaurant(o.restaurant_id),
           amount: Number(o.total), at: o.created_at,
-          status: o.status === "completed" ? ("completed" as const) : ("pending" as const),
+          status: o.status === "completed" ? ("completed" as const) : o.status === "cancelled" ? ("cancelled" as const) : ("pending" as const),
         })),
         ...redemptions!.map((r) => ({
           id: r.id, type: "token_redemption" as const, studentName: r.student_name, restaurantName: restaurant(r.restaurant_id),

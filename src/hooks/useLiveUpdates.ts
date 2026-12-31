@@ -37,7 +37,9 @@ const studentWatches: Watch[] = [
   }],
   ["ledger", "student_id"],
   ["redemptions", "student_id"],
-  ["orders", "student_id"],
+  ["orders", "student_id", (r, inserted) => {
+    if (!inserted && r.status === "cancelled") alert("The restaurant cancelled your order. Your credit has been refunded.", true);
+  }],
   ["orders", "buddy_id"],
 ];
 

@@ -150,6 +150,7 @@ export default function RestaurantDashboard() {
                 preparing: "bg-[hsl(var(--token-pending))]/10 text-[hsl(var(--token-pending))]",
                 ready: "bg-accent/10 text-accent",
                 completed: "bg-secondary text-muted-foreground",
+                cancelled: "bg-destructive/10 text-destructive",
               };
               return (
                 <div key={order.id} className="rounded-xl bg-card border border-border p-3 flex items-center justify-between">

@@ -12,7 +12,7 @@ export default function History() {
 
   const filtered = activity.filter((tx) => {
     if (active === "All") return true;
-    if (active === "Orders") return tx.type === "order";
+    if (active === "Orders") return tx.type === "order" || tx.type === "order_refund";
     if (active === "Tokens") return tx.type === "token_credit";
     if (active === "Gifts") return tx.type === "gift_sent" || tx.type === "gift_received";
     return true;

@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { ArrowUpRight, ArrowDownLeft, UtensilsCrossed, Gift, AlertTriangle, ChevronDown, ChevronUp } from "lucide-react";
+import { ArrowUpRight, ArrowDownLeft, UtensilsCrossed, Gift, AlertTriangle, ChevronDown, ChevronUp, RotateCcw } from "lucide-react";
 
 export interface TransactionData {
   id: string;
-  type: "order" | "token_credit" | "gift_sent" | "gift_received" | "redemption_failed";
+  type: "order" | "order_refund" | "token_credit" | "gift_sent" | "gift_received" | "redemption_failed";
   description: string;
   amount: string;
   date: string;
@@ -13,6 +13,7 @@ export interface TransactionData {
 
 const typeConfig = {
   order: { icon: UtensilsCrossed, color: "text-token-expired", prefix: "-", bg: "bg-muted" },
+  order_refund: { icon: RotateCcw, color: "text-token-active", prefix: "+", bg: "bg-muted" },
   token_credit: { icon: ArrowDownLeft, color: "text-token-active", prefix: "+", bg: "bg-muted" },
   gift_sent: { icon: Gift, color: "text-token-expired", prefix: "-", bg: "bg-muted" },
   gift_received: { icon: Gift, color: "text-token-active", prefix: "+", bg: "bg-muted" },

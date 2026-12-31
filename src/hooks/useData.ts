@@ -176,7 +176,7 @@ export function useRestaurantOrders() {
         items: o.items as { name: string; qty: number; price: number }[],
         total: Number(o.total),
         splitWith: o.split_with.length ? o.split_with : undefined,
-        status: o.status as "new" | "preparing" | "ready" | "completed",
+        status: o.status as "new" | "preparing" | "ready" | "completed" | "cancelled",
         time: formatWhen(o.created_at),
         paymentMethod: "credit" as const,
         buddyDelivery: o.buddy_name
