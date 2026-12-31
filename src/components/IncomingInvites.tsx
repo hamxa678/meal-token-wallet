@@ -17,7 +17,7 @@ export function IncomingInvites() {
       const recent = new Date(Date.now() - 2 * 3600_000).toISOString();
       const [invites, deliveries] = await Promise.all([
         must(supabase.from("order_invites").select("*").eq("recipient_id", student!.id).eq("status", "pending").gte("created_at", recent).order("created_at")),
-        must(supabase.from("orders").select("*").eq("buddy_id", student!.id).neq("status", "completed").order("created_at")),
+        must(supabase.from("orders").select("*").eq("buddy_id", student!.id).in("status", ["new", "preparing", "ready"]).order("created_at")),
       ]);
       return { invites: invites!, deliveries: deliveries! };
     },
