@@ -77,9 +77,27 @@ describe("money and token rules", () => {
   it("accepts 360 Welfare requests only in meal windows", async () => {
     for (const time of ["10:59", "15:00", "17:59", "21:00"]) {
       await italianTime(time);
-      await expect(one(ALESSIA, "select public.create_welfare_request($1)", [kebab])).rejects.toThrow(/11:00-15:00/);
+      await expect(one(ALESSIA, "select public.create_welfare_request($1)", [kebab])).rejects.toThrow(/lunch or dinner windows/);
     }
     await italianTime("12:00");
+  });
+
+  it("uses the token windows saved by an admin", async () => {
+    const ADMIN = id(31);
+    await db.query("insert into auth.users (id, email) values ($1, 'windows@platform.it')", [ADMIN]);
+    await db.query("insert into user_roles (user_id, role) values ($1, 'admin')", [ADMIN]);
+    try {
+      await as(ADMIN, "update platform_settings set lunch_starts_at='12:30', lunch_ends_at='14:30', dinner_starts_at='19:00', dinner_ends_at='22:00' where id = true");
+      for (const [time, expected] of [["12:29", null], ["12:30", "lunch"], ["14:29", "lunch"], ["14:30", null], ["19:00", "dinner"], ["21:59", "dinner"], ["22:00", null]] as const) {
+        await italianTime(time);
+        expect((await one(MATTEO, "select public.meal_window() as window")).window).toBe(expected);
+      }
+      await expect(as(ADMIN, "update platform_settings set lunch_ends_at='12:00' where id = true")).rejects.toThrow(/platform_settings_lunch_window_check/);
+    } finally {
+      await db.query("update platform_settings set lunch_starts_at='11:00', lunch_ends_at='15:00', dinner_starts_at='18:00', dinner_ends_at='21:00' where id = true");
+      await db.query("delete from user_roles where user_id = $1", [ADMIN]);
+      await italianTime("12:00");
+    }
   });
 
   it("lets the restaurant confirm a welfare code after the minute is over", async () => {

@@ -855,23 +855,35 @@ export type Database = {
       platform_settings: {
         Row: {
           announcement: string
+          dinner_ends_at: string
+          dinner_starts_at: string
           dinner_token_price: number
           id: boolean
+          lunch_ends_at: string
+          lunch_starts_at: string
           lunch_token_price: number
           platform_fee_percent: number
         }
         ComputedFields: never
         Insert: {
           announcement?: string
+          dinner_ends_at?: string
+          dinner_starts_at?: string
           dinner_token_price?: number
           id?: boolean
+          lunch_ends_at?: string
+          lunch_starts_at?: string
           lunch_token_price?: number
           platform_fee_percent?: number
         }
         Update: {
           announcement?: string
+          dinner_ends_at?: string
+          dinner_starts_at?: string
           dinner_token_price?: number
           id?: boolean
+          lunch_ends_at?: string
+          lunch_starts_at?: string
           lunch_token_price?: number
           platform_fee_percent?: number
         }

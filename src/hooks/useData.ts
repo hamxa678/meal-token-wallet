@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import type { TransactionData } from "@/components/TransactionRow";
 import type { RestaurantData } from "@/components/RestaurantCard";
-import { capitalize, coverImage, euro, formatDay, formatWhen, italianToday, must } from "@/lib/platform";
+import { capitalize, coverImage, euro, formatDay, formatWhen, italianToday, mealWindowsFromSettings, must } from "@/lib/platform";
 
 export type Restaurant = RestaurantData & { address: string; status: string };
 
@@ -113,6 +113,7 @@ export function useWallet() {
     dinnerUsed: used("dinner"),
     lunchPrice: Number(settings?.lunch_token_price ?? 0),
     dinnerPrice: Number(settings?.dinner_token_price ?? 0),
+    windows: mealWindowsFromSettings(settings),
   };
 }
 

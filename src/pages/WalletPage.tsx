@@ -2,13 +2,13 @@ import { ScrollReveal } from "@/components/ScrollReveal";
 import { TokenCard } from "@/components/TokenCard";
 import { TransactionRow } from "@/components/TransactionRow";
 import { useWallet } from "@/hooks/useData";
-import { euro, tokenStatus } from "@/lib/platform";
+import { euro, formatMealWindow, tokenStatus } from "@/lib/platform";
 import { Wallet as WalletIcon, ArrowUpRight, ArrowDownLeft } from "lucide-react";
 
 export default function WalletPage() {
-  const { activity, totalCredit, lunchUsed, dinnerUsed, lunchPrice, dinnerPrice } = useWallet();
-  const lunch = tokenStatus("lunch", lunchUsed);
-  const dinner = tokenStatus("dinner", dinnerUsed);
+  const { activity, totalCredit, lunchUsed, dinnerUsed, lunchPrice, dinnerPrice, windows } = useWallet();
+  const lunch = tokenStatus("lunch", lunchUsed, windows);
+  const dinner = tokenStatus("dinner", dinnerUsed, windows);
   const open = [
     lunch === "active" || lunch === "pending" ? lunchPrice : 0,
     dinner === "active" || dinner === "pending" ? dinnerPrice : 0,
@@ -65,10 +65,10 @@ export default function WalletPage() {
         </ScrollReveal>
         <div className="mt-3 space-y-3">
           <ScrollReveal delay={320}>
-            <TokenCard label="Lunch Token" timeWindow="11:00 – 15:00" value={euro(lunchPrice)} status={lunch} />
+            <TokenCard label="Lunch Token" timeWindow={formatMealWindow(windows.lunch)} value={euro(lunchPrice)} status={lunch} />
           </ScrollReveal>
           <ScrollReveal delay={380}>
-            <TokenCard label="Dinner Token" timeWindow="18:00 – 21:00" value={euro(dinnerPrice)} status={dinner} />
+            <TokenCard label="Dinner Token" timeWindow={formatMealWindow(windows.dinner)} value={euro(dinnerPrice)} status={dinner} />
           </ScrollReveal>
         </div>
       </section>

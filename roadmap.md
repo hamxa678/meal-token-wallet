@@ -10,6 +10,7 @@ Completed:
 - Test subscription checkout, verified payment updates and billing management
 - Immediate service access removal on cancellation
 - Money, access and subscription rule tests
+- Admin-editable lunch and dinner token windows, followed by student screens and 360 Welfare rules
 
 Waiting on external checks:
 - Complete a test payment manually in the provider checkout; checkout creation and unsigned-notification rejection were tested

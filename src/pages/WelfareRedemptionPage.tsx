@@ -3,8 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { useRestaurants } from "@/hooks/useData";
-import { errorMessage, italianToday, mealWindow as currentWindow, must } from "@/lib/platform";
+import { useRestaurants, useSettings } from "@/hooks/useData";
+import { errorMessage, formatMealWindow, italianToday, mealWindow as currentWindow, mealWindowsFromSettings, must } from "@/lib/platform";
 import {
   Zap, Clock, CheckCircle2, XCircle, Send, Bell, ArrowRight, RefreshCw,
 } from "lucide-react";
@@ -24,11 +24,13 @@ export default function WelfareRedemptionPage() {
   const { student } = useAuth();
   const queryClient = useQueryClient();
   const { data: restaurants = [] } = useRestaurants();
+  const { data: settings } = useSettings();
+  const windows = mealWindowsFromSettings(settings);
   const [selectedRestaurantId, setSelectedRestaurantId] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState<string | null>(() => localStorage.getItem("welfare_dismissed"));
   const [code, setCode] = useState("");
 
-  const mealWindow = currentWindow();
+  const mealWindow = currentWindow(windows);
 
   const { data: latest } = useQuery({
     queryKey: ["welfare-mine", student?.id],
@@ -128,9 +130,9 @@ export default function WelfareRedemptionPage() {
             </p>
           </div>
           <p className="text-xs text-muted-foreground mt-1">
-            {mealWindow === "lunch" && "Lunch tokens: 11:00 AM – 3:00 PM"}
-            {mealWindow === "dinner" && "Dinner tokens: 6:00 PM – 9:00 PM"}
-            {!mealWindow && "Token codes can only be generated during meal windows (11am–3pm or 6pm–9pm)."}
+            {mealWindow === "lunch" && `Lunch tokens: ${formatMealWindow(windows.lunch)}`}
+            {mealWindow === "dinner" && `Dinner tokens: ${formatMealWindow(windows.dinner)}`}
+            {!mealWindow && `Token codes can only be generated during meal windows (${formatMealWindow(windows.lunch)} or ${formatMealWindow(windows.dinner)}).`}
           </p>
         </div>
       </ScrollReveal>

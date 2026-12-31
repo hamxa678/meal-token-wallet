@@ -4,7 +4,7 @@ import { TransactionRow } from "@/components/TransactionRow";
 import { useAuth } from "@/hooks/useAuth";
 import { useWallet } from "@/hooks/useData";
 import { Announcement } from "@/components/Announcement";
-import { euro, initials as getInitials, tokenStatus } from "@/lib/platform";
+import { euro, formatMealWindow, initials as getInitials, tokenStatus } from "@/lib/platform";
 import { Wallet, TrendingUp, ArrowRight, CreditCard, LogOut } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -12,9 +12,9 @@ import { toast } from "sonner";
 export default function Dashboard() {
   const navigate = useNavigate();
   const { student, signOut } = useAuth();
-  const { credited, activity, totalCredit, lunchUsed, dinnerUsed, lunchPrice, dinnerPrice, isPending, isError } = useWallet();
-  const lunchStatus = tokenStatus("lunch", lunchUsed);
-  const dinnerStatus = tokenStatus("dinner", dinnerUsed);
+  const { credited, activity, totalCredit, lunchUsed, dinnerUsed, lunchPrice, dinnerPrice, windows, isPending, isError } = useWallet();
+  const lunchStatus = tokenStatus("lunch", lunchUsed, windows);
+  const dinnerStatus = tokenStatus("dinner", dinnerUsed, windows);
 
   const firstName = student?.first_name ?? "Student";
   const initials = getInitials(student?.full_name ?? "ST");
@@ -89,10 +89,10 @@ export default function Dashboard() {
         </ScrollReveal>
         <div className="mt-3 grid grid-cols-2 gap-3">
           <ScrollReveal delay={220}>
-            <TokenCard label="Lunch" timeWindow="11:00 – 15:00" value={euro(lunchPrice)} status={lunchStatus} />
+            <TokenCard label="Lunch" timeWindow={formatMealWindow(windows.lunch)} value={euro(lunchPrice)} status={lunchStatus} />
           </ScrollReveal>
           <ScrollReveal delay={280}>
-            <TokenCard label="Dinner" timeWindow="18:00 – 21:00" value={euro(dinnerPrice)} status={dinnerStatus} />
+            <TokenCard label="Dinner" timeWindow={formatMealWindow(windows.dinner)} value={euro(dinnerPrice)} status={dinnerStatus} />
           </ScrollReveal>
         </div>
       </section>
